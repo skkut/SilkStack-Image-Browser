@@ -25,6 +25,7 @@ import { maybeSendUsagePing } from "./usagePing.mjs";
 import { relocateCacheRecord } from "./cacheRelocation.mjs";
 import { pruneCacheEntries } from "./cachePruner.mjs";
 import { destinationName } from "./moveDestination.mjs";
+import { dragFilePaths } from "./dragFiles.mjs";
 import {
   classifyThumbnailSource,
   parseThumbnailKey,
@@ -2838,78 +2839,117 @@ function setupFileOperationHandlers() {
     }
   });
 
+  // The ONE handler for this channel. Two `ipcMain.on("start-file-drag")`
+  // registrations used to coexist (an older one in this function and a newer
+  // one further down), so every gesture ran both handlers: two native drags
+  // were started per dragstart, and the single-file handler — which only
+  // understands the legacy `directoryPath`+`relativePath` pair — could win the
+  // OS drag over the multi-file `files` list the grid and table send. Merged
+  // here with the union of both behaviours.
+  //
+  // Payload forms:
+  //   - `files: string[]` plus the legacy pair (grid card, table row, stack
+  //     expanded view) — the list is the authority, since it is the actual
+  //     selection in display order;
+  //   - the legacy pair only (the viewer's drag-near-the-border gesture).
   ipcMain.on("start-file-drag", async (event, payload) => {
     try {
-      const directoryPath = payload?.directoryPath;
-      const relativePath = payload?.relativePath;
+      const filePaths = dragFilePaths(payload);
+      if (filePaths.length === 0) return;
+
+      // Every path handed to the OS drag must sit inside a library folder.
+      // Reject the offenders rather than the whole gesture: a legitimate
+      // payload never contains one, and one bad path must not make an
+      // otherwise valid selection undraggable.
+      const allowedFiles = filePaths.filter((filePath) => {
+        if (isPathAllowed(filePath)) return true;
+        console.error(
+          "SECURITY VIOLATION: Attempted to drag a file outside of allowed directories:",
+          filePath,
+        );
+        return false;
+      });
+      if (allowedFiles.length === 0) return;
+
+      const primaryFile = allowedFiles[0];
       const id = payload?.id;
       const lastModified = payload?.lastModified;
-
-      if (!directoryPath || !relativePath) {
-        return;
-      }
-
-      const fullPath = path.resolve(directoryPath, relativePath);
-      if (!isPathAllowed(fullPath)) {
-        console.error(
-          "SECURITY VIOLATION: Attempted to drag file outside of allowed directories.",
-        );
-        return;
-      }
-
       let dragIcon;
 
-      // Try to use cached thumbnail if ID and lastModified are provided
+      // 1. The app's own cached thumbnail for the image the user grabbed.
+      //    Best quality, and the only source that follows the grabbed card in
+      //    a multi-file drag (the file list is not in gesture order).
       if (id && lastModified) {
         try {
-          // Construct thumbnail key: ${id}-${lastModified}
-          const thumbnailKey = `${id}-${lastModified}`;
-          const thumbnailPath = await getThumbnailCachePath(thumbnailKey);
-
-          // Check if thumbnail exists
-          try {
-            await fs.access(thumbnailPath);
-
-            // Read file into buffer
-            const buffer = await fs.readFile(thumbnailPath);
-
-            // Try Data URL approach first (better WebP support)
-            const dataUrl = `data:image/webp;base64,${buffer.toString("base64")}`;
-            dragIcon = nativeImage.createFromDataURL(dataUrl);
-
-            // If DataURL failed, try direct buffer
-            if (dragIcon.isEmpty()) {
-              dragIcon = nativeImage.createFromBuffer(buffer);
-            }
-
-            if (!dragIcon.isEmpty()) {
-              // console.log("[Drag] Using cached thumbnail:", thumbnailPath);
-            }
-          } catch (err) {
-            // Thumbnail doesn't exist or read failed, will fall back
+          const thumbnailPath = await getThumbnailCachePath(
+            `${id}-${lastModified}`,
+          );
+          const buffer = await fs.readFile(thumbnailPath);
+          // Data URL first — its WebP path is the well-supported one.
+          dragIcon = nativeImage.createFromDataURL(
+            `data:image/webp;base64,${buffer.toString("base64")}`,
+          );
+          if (dragIcon.isEmpty()) {
+            dragIcon = nativeImage.createFromBuffer(buffer);
           }
-        } catch (error) {
-          console.error("[Drag] Error resolving thumbnail path:", error);
+        } catch {
+          // No cached thumbnail (or unreadable cache) — fall through.
         }
       }
 
-      // Fallback: If thumbnail failed or wasn't available, resize the full image
+      // 2. The OS's own thumbnail: cheap, and the only icon source that works
+      //    for video, which nativeImage.createFromPath cannot decode.
       if (!dragIcon || dragIcon.isEmpty()) {
-        const fileIcon = nativeImage.createFromPath(fullPath);
-
-        if (fileIcon && !fileIcon.isEmpty()) {
-          // Resize to a reasonable thumbnail size (e.g., 256x256) to avoid dragging huge images
-          dragIcon = fileIcon.resize({
-            width: 256,
-            height: 256,
-            quality: "best",
+        try {
+          dragIcon = await nativeImage.createThumbnailFromPath(primaryFile, {
+            width: 64,
+            height: 64,
           });
-        } else {
-          dragIcon = nativeImage.createFromPath(getIconPath());
+        } catch {
+          // Shell thumbnail unavailable — decode the file itself below.
         }
       }
 
-      event.sender.startDrag({ file: fullPath, icon: dragIcon });
+      // 3. Decode the file and shrink it, so a huge image never travels as
+      //    the drag icon.
+      if (!dragIcon || dragIcon.isEmpty()) {
+        try {
+          const fileIcon = nativeImage.createFromPath(primaryFile);
+          if (fileIcon && !fileIcon.isEmpty()) {
+            dragIcon = fileIcon.resize({
+              width: 256,
+              height: 256,
+              quality: "best",
+            });
+          }
+        } catch {
+          // Undecodable type — use the app icon below.
+        }
+      }
+
+      // 4. The app icon, then a transparent pixel: startDrag needs an icon,
+      //    and an empty one aborts the gesture.
+      if (!dragIcon || dragIcon.isEmpty()) {
+        dragIcon = nativeImage.createFromPath(getIconPath());
+      }
+      if (!dragIcon || dragIcon.isEmpty()) {
+        dragIcon = nativeImage.createFromBuffer(
+          Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+            "base64",
+          ),
+        );
+      }
+
+      // Electron wants `file` (string) for one item and `files` (array) for
+      // several; an array in `file` is invalid.
+      const dragOptions = { icon: dragIcon };
+      if (allowedFiles.length > 1) {
+        dragOptions.files = allowedFiles;
+      } else {
+        dragOptions.file = allowedFiles[0];
+      }
+      event.sender.startDrag(dragOptions);
     } catch (error) {
       console.error("Error starting file drag:", error);
     }
@@ -4486,66 +4526,6 @@ function setupFileOperationHandlers() {
       }
       console.error("Error deleting file:", error);
       return { success: false, error: error.message };
-    }
-  });
-
-  ipcMain.on("start-file-drag", async (event, args) => {
-    const { files, directoryPath, relativePath } = args;
-    
-    let filePaths = [];
-    
-    if (files && Array.isArray(files) && files.length > 0) {
-        filePaths = files;
-    } else if (directoryPath && relativePath) {
-        filePaths = [path.join(directoryPath, relativePath)];
-    }
-    
-    if (filePaths.length === 0) return;
-    
-    const primaryFile = filePaths[0];
-    
-    // Create icon with robust fallback (using primary file)
-    let icon;
-    try {
-       // Try image path first
-       icon = await nativeImage.createThumbnailFromPath(primaryFile, { width: 64, height: 64 });
-       if (icon.isEmpty()) throw new Error("Empty thumbnail");
-    } catch (e) {
-       console.log('[Main] Thumbnail generation failed, using fallback:', e);
-       try {
-           // Fallback to app logo
-           icon = nativeImage.createFromPath(path.join(__dirname, 'public', 'logo1.png'));
-           if (icon.isEmpty()) {
-                // Base64 transparent 1x1 pixel png as ultimate fallback
-                const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-                icon = nativeImage.createFromBuffer(buffer);
-           }
-       } catch (err) {
-           icon = nativeImage.createEmpty(); 
-       }
-    }
-
-    try {
-        // Electron startDrag API requires 'files' for arrays and 'file' for single string
-        // Note: 'files' was added in newer Electron versions, but 'file' taking array is deprecated/invalid
-        const dragOptions = { icon };
-        
-        if (filePaths.length > 1) {
-            dragOptions.files = filePaths;
-            // Some older docs say 'file' is required, but for multi-file it's 'files'
-            // To be safe and compliant with the error message "Must specify either 'file' or 'files' option":
-            // We set 'files'. If we set 'file' it must be a string.
-            // Let's set 'file' to the first file as a fallback if 'files' is ignored, 
-            // but the error suggests we shouldn't pass both if it causes confusion, 
-            // OR the error was because I passed an array to 'file'.
-            // Let's try passing ONLY 'files' for multiple.
-        } else {
-            dragOptions.file = filePaths[0];
-        }
-
-        event.sender.startDrag(dragOptions);
-    } catch (err) {
-        console.error('[Main] Failed to start native drag:', err);
     }
   });
 
