@@ -24,6 +24,7 @@ import * as fileWatcher from "./fileWatcher.mjs";
 import { maybeSendUsagePing } from "./usagePing.mjs";
 import { relocateCacheRecord } from "./cacheRelocation.mjs";
 import { pruneCacheEntries } from "./cachePruner.mjs";
+import { destinationName } from "./moveDestination.mjs";
 import {
   classifyThumbnailSource,
   parseThumbnailKey,
@@ -3057,8 +3058,16 @@ function setupFileOperationHandlers() {
           const sourceDir = path.dirname(sourcePath);
           sourceDirectories.add(sourceDir);
 
-          // Determine unique target name
-          const uniqueName = getUniqueName(name, usedNames);
+          // Determine unique target name. `name` may be root-relative for an
+          // image from a subfolder ("thumbs/pic.webp") — joining it onto the
+          // target would nest the file instead of moving it to the folder the
+          // user dropped on. See electron/moveDestination.mjs.
+          const chosenName = destinationName(name, sourcePath);
+          if (!chosenName) {
+            results.push({ sourcePath, success: false, error: "Invalid file name" });
+            continue;
+          }
+          const uniqueName = getUniqueName(chosenName, usedNames);
           const targetPath = path.join(targetDir, uniqueName);
 
           await moveFile(sourcePath, targetPath);
