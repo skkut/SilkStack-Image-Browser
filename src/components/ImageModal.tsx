@@ -83,8 +83,10 @@ import {
   COMPACT_GROW_STEP_MS,
 } from "../utils/windowSizing";
 import ImageMinimap from "./ImageMinimap";
+import ImageAlbumsSectionWrapper from "./ImageAlbumsSectionWrapper";
 import type { Point } from "../utils/minimapGeometry";
 import { useImageStore } from "../store/useImageStore";
+import { useAiFeaturesEnabled } from "../services/aiFeatureAccess";
 import { baseModelForImage } from "../services/baseModelTable";
 import { useSettingsStore } from "../store/useSettingsStore";
 
@@ -1851,6 +1853,11 @@ const ImageModal: React.FC<ImageModalProps> = ({
   const addTagToImage = useImageStore((state) => state.addTagToImage);
   const removeTagFromImage = useImageStore((state) => state.removeTagFromImage);
   const availableTags = useImageStore((state) => state.availableTags);
+
+  // Premium gate for the Albums half of this group. The title must follow the
+  // content: without a license the group is tags only, and must not advertise
+  // a feature that is not there.
+  const aiFeaturesEnabled = useAiFeaturesEnabled();
 
 
 
@@ -4228,7 +4235,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
           {/* Tags. Input and pills stay one composition rather than becoming
               label/value rows — this is an editor, not a readout. */}
           <MetadataGroup
-            title="Tags"
+            title={aiFeaturesEnabled ? "Tags & Albums" : "Tags"}
             icon={<Tag size={13} className="shrink-0 text-gray-500" />}
             count={currentTags?.length}
             open={expandedGroups.tags}
@@ -4238,9 +4245,11 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 needs the line to be full-bleed rather than an inset stub, so
                 the pills leave the input's column and take a row of their own.
                 The favourite star used to head this row — it lives on the name
-                now, which is the thing it is about. */}
+                now, which is the thing it is about. The extra bottom padding
+                separates this sub-section from the Albums block below. */}
             <div className="divide-y divide-gray-700/40 pt-1">
-              <div className="px-3 pb-1.5">
+              <div className="divide-y divide-gray-700/40 pb-2">
+                <div className="px-3 pb-1.5">
                 {/* Add Tag Input */}
                 <div className="relative">
                   <input
@@ -4325,6 +4334,11 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   })}
                 </div>
               )}
+              </div>
+
+              {/* Premium: which albums this photo belongs to, plus a small
+                  add menu. Rendered by the module; absent without a license. */}
+              <ImageAlbumsSectionWrapper image={image} />
             </div>
           </MetadataGroup>
 

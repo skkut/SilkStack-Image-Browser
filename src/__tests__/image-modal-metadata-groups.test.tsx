@@ -34,6 +34,13 @@ vi.mock("../services/fileIndexer", async (importOriginal) => ({
   extractRawMetadataFromFile: extractRawMock,
 }));
 
+// The premium half of the group lazy-loads this export. The title test only
+// needs the gate, not the album UI, so a null component keeps IndexedDB out of
+// this suite.
+vi.mock("@ai-images-browser/ai-intelligence", () => ({
+  ImageAlbumsSection: () => null,
+}));
+
 import React from "react";
 import {
   render,
@@ -44,6 +51,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import ImageModal from "../components/ImageModal";
+import { useSettingsStore } from "../store/useSettingsStore";
+import { computeLicenseStamp } from "../services/aiFeatureAccess";
 import type { IndexedImage } from "../types";
 
 /**
@@ -160,6 +169,10 @@ describe("ImageModal metadata groups", () => {
     expect(screen.getByText("RTX 4090")).toBeTruthy();              // Performance
     expect(screen.getByText("Full JSON")).toBeTruthy();            // Raw data
     expect(screen.getByPlaceholderText("Add tag...")).toBeTruthy(); // Tags
+
+    // The album half of "Tags & Albums" is premium-gated; with no license it
+    // must leave no control behind.
+    expect(screen.queryByRole("button", { name: /add to album/i })).toBeNull();
 
     // The file stats live in the header card, which is not a group.
     expect(screen.getByText(STAT_MEGAPIXELS)).toBeTruthy();
@@ -863,5 +876,40 @@ describe("ImageModal metadata groups", () => {
       SIDEBAR_KEY,
       "false",
     );
+  });
+
+  it("labels the group Tags & Albums only while premium is active", () => {
+    const revokeLicense = () =>
+      useSettingsStore.setState({
+        licenseStatus: "unchecked",
+        licenseKey: "",
+        licenseLastValidated: 0,
+        licenseStamp: "",
+        licenseProduct: null,
+      });
+
+    const now = Date.now();
+    useSettingsStore.setState({
+      licenseStatus: "valid",
+      licenseKey: "TEST-KEY",
+      licenseLastValidated: now,
+      licenseStamp: computeLicenseStamp("TEST-KEY", "valid", now),
+      licenseProduct: null,
+    });
+
+    try {
+      render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+      // `header("Tags")` still matches — "Tags & Albums" starts with "Tags".
+      expect(header("Tags").textContent).toContain("Tags & Albums");
+
+      act(() => revokeLicense());
+
+      const afterRevoke = header("Tags");
+      expect(afterRevoke.textContent).toContain("Tags");
+      expect(afterRevoke.textContent).not.toContain("Albums");
+    } finally {
+      revokeLicense();
+    }
   });
 });

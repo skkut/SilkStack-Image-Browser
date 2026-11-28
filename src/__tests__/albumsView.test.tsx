@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, beforeEach, beforeAll } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 // Resolve the component through Vite's glob rather than a static import: an
 // open-source checkout without the private ai-intelligence directory gets an
@@ -10,6 +10,29 @@ const ALBUM_VIEW_KEY = '../../ai-intelligence/src/components/AlbumsView.tsx';
 const albumViewModules = import.meta.glob(
   '../../ai-intelligence/src/components/AlbumsView.tsx',
 );
+
+// The viewer-side section and the storage API it uses are discovered the same
+// way, so the open-source build (no module) skips the whole block.
+const IMAGE_ALBUMS_SECTION_KEY =
+  '../../ai-intelligence/src/components/ImageAlbumsSection.tsx';
+const imageAlbumsSectionModules = import.meta.glob(
+  '../../ai-intelligence/src/components/ImageAlbumsSection.tsx',
+);
+const ALBUM_STORAGE_KEY = '../../ai-intelligence/src/albums/albumsStorage.ts';
+const albumStorageModules = import.meta.glob(
+  '../../ai-intelligence/src/albums/albumsStorage.ts',
+);
+
+interface AlbumStorageModule {
+  createAlbum: (name: string) => Promise<{ id: string; name: string }>;
+  addImagesToAlbum: (
+    albumId: string,
+    images: Array<{ id: string; name?: string; directoryId?: string }>,
+  ) => Promise<number>;
+  listAlbumsForImage: (
+    imageId: string,
+  ) => Promise<Array<{ id: string; name: string; imageCount: number }>>;
+}
 
 // The module owns this database name. Duplicated only so the reset helper
 // compiles and runs when the module is absent (the suite is skipped then).
@@ -208,5 +231,73 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
       expect(screen.queryByText('Unavailable')).toBeNull();
     });
     expect(screen.getByTitle('offline.png')).toBeTruthy();
+  });
+});
+
+describe.skipIf(
+  !imageAlbumsSectionModules[IMAGE_ALBUMS_SECTION_KEY] ||
+    !albumStorageModules[ALBUM_STORAGE_KEY],
+)('ImageAlbumsSection', () => {
+  let Section: React.ComponentType<Record<string, unknown>> | null = null;
+  let storage: AlbumStorageModule | null = null;
+
+  beforeAll(async () => {
+    const sectionModule = (await imageAlbumsSectionModules[IMAGE_ALBUMS_SECTION_KEY]()) as {
+      default: React.ComponentType<Record<string, unknown>>;
+    };
+    Section = sectionModule.default;
+    storage = (await albumStorageModules[ALBUM_STORAGE_KEY]()) as unknown as AlbumStorageModule;
+  });
+
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  it('lists this image’s albums and adds/removes memberships', async () => {
+    await storage!.createAlbum('Favourites');
+    await storage!.createAlbum('Training');
+
+    render(
+      React.createElement(Section!, {
+        imageId: 'img-a',
+        imageName: 'a.png',
+        directoryId: 'C:/images',
+      }),
+    );
+
+    expect(await screen.findByText('Not in any album yet.')).toBeTruthy();
+
+    // Add to Favourites.
+    fireEvent.click(screen.getByRole('button', { name: /add to album/i }));
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Favourites/ }));
+
+    expect(await screen.findByText(/Added to .Favourites./)).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Remove from Favourites' })).toBeTruthy();
+    });
+    // The storage read agrees with the rendered list.
+    expect((await storage!.listAlbumsForImage('img-a')).map((album) => album.name)).toEqual([
+      'Favourites',
+    ]);
+
+    // The album just added is no longer offered.
+    fireEvent.click(screen.getByRole('button', { name: /add to album/i }));
+    const menuAfterAdd = await screen.findByRole('menu');
+    expect(
+      within(menuAfterAdd).queryByRole('menuitem', { name: /Favourites/ }),
+    ).toBeNull();
+    fireEvent.click(within(menuAfterAdd).getByRole('menuitem', { name: /Training/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Remove from Training' })).toBeTruthy();
+    });
+
+    // Remove from Favourites only.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from Favourites' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Remove from Favourites' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Remove from Training' })).toBeTruthy();
   });
 });

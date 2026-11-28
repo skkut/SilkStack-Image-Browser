@@ -57,6 +57,7 @@ The **Albums** tab is for the collections search cannot make for you: the handfu
 
 - **Create an album, then add photos** from its own picker, or select images anywhere in the library and use **Add to Album** in the selection toolbar.
 - **View the album as one grid**, pick a sort order, and click any photo to open it in the viewer - previous/next stay inside the album.
+- **In the viewer, the Tags section becomes Tags & Albums** (with Albums unlocked) - see every album the photo belongs to, add it from the **Add to album** menu, or remove it with one click, without leaving the viewer.
 - **Remove photos one at a time or in bulk**. Rename, re-describe and delete albums whenever you like.
 - **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
 - **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding, and their album entries show no thumbnail until the drive is back — the membership itself is never dropped.
