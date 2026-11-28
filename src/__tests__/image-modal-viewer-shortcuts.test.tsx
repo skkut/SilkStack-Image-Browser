@@ -124,6 +124,7 @@ describe("ImageModal viewer shortcuts", () => {
 
     expect(screen.getByTitle("Add to favorites (S)")).toBeTruthy();
     expect(screen.getByTitle("Fullscreen (Enter)")).toBeTruthy();
+    expect(screen.getByTitle("Collapse Sidebar (A)")).toBeTruthy();
   });
 
   it("leaves Ctrl/Cmd chords to the global hotkeys", async () => {
@@ -202,6 +203,34 @@ describe("ImageModal viewer shortcuts", () => {
     await press("c", { repeat: true });
 
     expect(screen.getByTitle("Compact mode (C)")).toBeTruthy();
+  });
+
+  it("A toggles the metadata sidebar", async () => {
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    expect(screen.getByTitle("Collapse Sidebar (A)")).toBeTruthy();
+    await press("a");
+    expect(screen.getByTitle("Expand Sidebar (A)")).toBeTruthy();
+  });
+
+  it("does not toggle the sidebar while typing in the tag field", async () => {
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    const tagInput = screen.getByPlaceholderText("Add tag...");
+    fireEvent.change(tagInput, { target: { value: "a" } });
+    await press("a", {}, tagInput);
+
+    expect(screen.getByTitle("Collapse Sidebar (A)")).toBeTruthy();
+  });
+
+  it("leaves Ctrl/Cmd+A to select-all and ignores auto-repeat", async () => {
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    await press("a", { ctrlKey: true });
+    await press("a", { metaKey: true });
+    await press("a", { repeat: true });
+
+    expect(screen.getByTitle("Collapse Sidebar (A)")).toBeTruthy();
   });
 
   it("Enter toggles fullscreen", async () => {

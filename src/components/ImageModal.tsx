@@ -3256,6 +3256,23 @@ const ImageModal: React.FC<ImageModalProps> = ({
         return;
       }
 
+      // A = Toggle the metadata sidebar. toggleSidebar() already owns both
+      // presentations — the drawer in the browser modal and the docked panel
+      // that grows the compact window — so the key inherits their behaviour.
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === "a" &&
+        !isTypingTarget
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleSidebar();
+        return;
+      }
+
       // Escape = close the search first, then exit fullscreen, then close modal
       if (event.key === "Escape") {
         event.stopPropagation(); // Prevent global hotkeys (closing sidebar)
@@ -3302,6 +3319,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
     toggleFavorite,
     isStandaloneWindow, // C is a window feature, not a browser-modal one
     toggleCompactMode,
+    toggleSidebar,
   ]);
 
   // Focus + select after the conditional search bar mounts (an autoFocus prop
@@ -3628,7 +3646,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
               onClick={(e) => { e.stopPropagation(); toggleSidebar(); }}
               className="text-gray-400 hover:text-gray-50 hover:bg-gray-500/10 rounded-full p-1.5 transition-colors"
               aria-label={sidebarHidden ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarHidden ? "Expand Sidebar" : "Collapse Sidebar"}
+              title={sidebarHidden ? "Expand Sidebar (A)" : "Collapse Sidebar (A)"}
             >
               {sidebarHidden ? (
                 <PanelRightOpen className="w-4 h-4" />
@@ -3936,7 +3954,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                     sidebarHidden ? "Expand sidebar" : "Collapse sidebar"
                   }
                   title={
-                    sidebarHidden ? "Expand Sidebar" : "Collapse Sidebar"
+                    sidebarHidden ? "Expand Sidebar (A)" : "Collapse Sidebar (A)"
                   }
                 >
                   {sidebarHidden ? (

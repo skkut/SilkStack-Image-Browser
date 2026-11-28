@@ -48,6 +48,7 @@ These shortcuts work when viewing an image in the modal:
 |----------|--------|-------------|
 | `←/→` | Previous/Next Image | Navigate through images |
 | `S` | Star/Unstar Image | Toggle the image's favourite star |
+| `A` | Toggle Metadata Sidebar | Show/hide the metadata panel |
 | `C` | Compact Mode | Resize the popped-out viewer window to the image |
 | `Enter` | Toggle Fullscreen | Switch between windowed and fullscreen viewer |
 | `Alt+Enter` | Toggle Image Viewer | Switch between modal view and fullscreen image viewer |
