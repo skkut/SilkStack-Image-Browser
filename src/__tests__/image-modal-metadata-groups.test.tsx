@@ -484,7 +484,7 @@ describe("ImageModal metadata groups", () => {
     render(<ImageModal image={makeImage()} onClose={() => {}} />);
 
     // One star in the panel: it moved, it was not copied.
-    const stars = document.querySelectorAll('[title="Add to favorites"]');
+    const stars = document.querySelectorAll('[title="Add to favorites (S)"]');
     expect(stars.length).toBe(1);
     const star = stars[0] as HTMLElement;
 
@@ -502,8 +502,8 @@ describe("ImageModal metadata groups", () => {
     // The Tags group is the input and the pills now — no star left behind.
     const tagsCard = header("Tags").parentElement!;
     expect(screen.getByPlaceholderText("Add tag...")).toBeTruthy();
-    expect(tagsCard.querySelector('[title="Add to favorites"]')).toBeNull();
-    expect(tagsCard.querySelector('[title="Remove from favorites"]')).toBeNull();
+    expect(tagsCard.querySelector('[title="Add to favorites (S)"]')).toBeNull();
+    expect(tagsCard.querySelector('[title="Remove from favorites (S)"]')).toBeNull();
   });
 
   it("opens the rename on a double-click of the name, with no button to spend a row on", () => {

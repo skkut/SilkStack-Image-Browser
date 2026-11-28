@@ -3177,11 +3177,82 @@ const ImageModal: React.FC<ImageModalProps> = ({
           : false;
       if (inSearchBar) return;
 
+      // A text field owns its keystrokes: "s" belongs in the tag box and Enter
+      // submits it. Buttons, links and selects are excluded from Enter too —
+      // Enter is their native activation key, and letting it toggle fullscreen
+      // as well would fire two actions, one cancelling the other out.
+      const targetTag = evTarget?.tagName;
+      const isTypingTarget =
+        targetTag === "INPUT" ||
+        targetTag === "TEXTAREA" ||
+        !!evTarget?.isContentEditable;
+      const isActivatableTarget =
+        isTypingTarget ||
+        targetTag === "SELECT" ||
+        targetTag === "BUTTON" ||
+        targetTag === "A";
+
       // Alt+Enter = Toggle fullscreen (works in both grid and modal)
       if (event.key === "Enter" && event.altKey) {
         event.preventDefault();
         event.stopPropagation();
         toggleFullscreen(); // Toggle fullscreen ON/OFF
+        return;
+      }
+
+      // Enter = Toggle fullscreen, the plain-key companion to Alt+Enter.
+      // Modifier chords are left alone: Shift+Enter cycles the prompt search,
+      // and Ctrl/Cmd+Enter belongs to whatever the host app has bound.
+      // `repeat` is ignored — a held key would otherwise flicker the window
+      // through the toggle dozens of times a second.
+      if (
+        event.key === "Enter" &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.repeat &&
+        !isActivatableTarget
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFullscreen();
+        return;
+      }
+
+      // S = Star (toggle favourite). Only outside text entry, so typing "s" in
+      // the tag field stays typing; modifier chords stay with the global
+      // hotkeys. onFavoriteToggled lets the standalone viewer window forward
+      // the change to the main window's store.
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === "s" &&
+        !isTypingTarget
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (onFavoriteToggled) onFavoriteToggled(image.id);
+        else toggleFavorite(image.id);
+        return;
+      }
+
+      // C = Compact mode, the window-shaped-to-the-image toggle. It needs a
+      // standalone viewer window to reshape; the browser-hosted modal has no
+      // such window, matching the button it does not render.
+      if (
+        isStandaloneWindow &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === "c" &&
+        !isTypingTarget
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleCompactMode();
         return;
       }
 
@@ -3226,6 +3297,11 @@ const ImageModal: React.FC<ImageModalProps> = ({
     onNavigateNext,
     onNavigatePrevious,
     toggleFullscreen,
+    image.id, // S stars whichever image is on screen, not the one it opened with
+    onFavoriteToggled,
+    toggleFavorite,
+    isStandaloneWindow, // C is a window feature, not a browser-modal one
+    toggleCompactMode,
   ]);
 
   // Focus + select after the conditional search bar mounts (an autoFocus prop
@@ -3512,7 +3588,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
             <button
               onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
               className="text-gray-400 hover:text-gray-50 hover:bg-gray-500/10 rounded-full p-1.5 transition-colors"
-              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              title={isFullscreen ? "Exit Fullscreen (Enter)" : "Fullscreen (Enter)"}
             >
               {isFullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
             </button>
@@ -3523,7 +3599,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   ? "text-blue-400 bg-blue-500/15"
                   : "text-gray-400 hover:text-gray-50 hover:bg-gray-500/10"
               }`}
-              title={isCompactMode ? "Exit compact mode" : "Compact mode"}
+              title={isCompactMode ? "Exit compact mode (C)" : "Compact mode (C)"}
               aria-label={isCompactMode ? "Exit compact mode" : "Compact mode"}
               aria-pressed={isCompactMode}
             >
@@ -3818,7 +3894,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 <button
                   onClick={toggleFullscreen}
                   className="bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
-                  title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                  title={isFullscreen ? "Exit Fullscreen (Enter)" : "Fullscreen (Enter)"}
                 >
                   {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
                 </button>
@@ -3830,7 +3906,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                         ? "bg-blue-500/20 text-blue-400"
                         : "bg-gray-950/60 text-gray-400 hover:text-gray-50"
                     }`}
-                    title={isCompactMode ? "Exit compact mode" : "Compact mode"}
+                    title={isCompactMode ? "Exit compact mode (C)" : "Compact mode (C)"}
                     aria-label={isCompactMode ? "Exit compact mode" : "Compact mode"}
                     aria-pressed={isCompactMode}
                   >
@@ -4108,8 +4184,8 @@ const ImageModal: React.FC<ImageModalProps> = ({
                     }`}
                     title={
                       currentIsFavorite
-                        ? "Remove from favorites"
-                        : "Add to favorites"
+                        ? "Remove from favorites (S)"
+                        : "Add to favorites (S)"
                     }
                   >
                     <Star
