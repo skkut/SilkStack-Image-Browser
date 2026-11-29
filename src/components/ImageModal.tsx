@@ -3178,19 +3178,16 @@ const ImageModal: React.FC<ImageModalProps> = ({
       if (inSearchBar) return;
 
       // A text field owns its keystrokes: "s" belongs in the tag box and Enter
-      // submits it. Buttons, links and selects are excluded from Enter too —
-      // Enter is their native activation key, and letting it toggle fullscreen
-      // as well would fire two actions, one cancelling the other out.
+      // submits it. Buttons are deliberately *not* excluded — a focused
+      // viewer button used to swallow the fullscreen shortcut, and Enter is
+      // the viewer's key; preventDefault in the Enter branch below stops the
+      // focused button's own activation, and Space still presses it.
       const targetTag = evTarget?.tagName;
       const isTypingTarget =
         targetTag === "INPUT" ||
         targetTag === "TEXTAREA" ||
         !!evTarget?.isContentEditable;
-      const isActivatableTarget =
-        isTypingTarget ||
-        targetTag === "SELECT" ||
-        targetTag === "BUTTON" ||
-        targetTag === "A";
+      const isFormControl = isTypingTarget || targetTag === "SELECT";
 
       // Alt+Enter = Toggle fullscreen (works in both grid and modal)
       if (event.key === "Enter" && event.altKey) {
@@ -3211,7 +3208,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.metaKey &&
         !event.shiftKey &&
         !event.repeat &&
-        !isActivatableTarget
+        !isFormControl
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3229,7 +3226,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.altKey &&
         !event.repeat &&
         event.key.toLowerCase() === "s" &&
-        !isTypingTarget
+        !isFormControl
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3248,7 +3245,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.altKey &&
         !event.repeat &&
         event.key.toLowerCase() === "c" &&
-        !isTypingTarget
+        !isFormControl
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3265,7 +3262,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.altKey &&
         !event.repeat &&
         event.key.toLowerCase() === "a" &&
-        !isTypingTarget
+        !isFormControl
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3296,12 +3293,27 @@ const ImageModal: React.FC<ImageModalProps> = ({
       hideContextMenu();
     };
 
+    // A clicked viewer button should not keep focus. The focus ring belongs to
+    // keyboard navigation, and a button left focused by the pointer would take
+    // Space (and previously Enter) afterwards. Cancelling the mousedown's
+    // default action suppresses the focus without suppressing the click, and
+    // text fields keep their normal click-to-focus behaviour. Tab still
+    // reaches every button, so keyboard users lose nothing.
+    const handleButtonMouseDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (typeof target?.closest === "function" && target.closest("button")) {
+        event.preventDefault();
+      }
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("click", handleClickOutside);
+    window.addEventListener("mousedown", handleButtonMouseDown);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("click", handleClickOutside);
+      window.removeEventListener("mousedown", handleButtonMouseDown);
     };
   }, [
     hideContextMenu,

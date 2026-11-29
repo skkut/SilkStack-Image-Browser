@@ -55,7 +55,7 @@ These shortcuts work when viewing an image in the modal:
 | `Esc` | Exit or Close | Exit fullscreen viewer or close modal |
 | `Ctrl/Cmd+C` | Copy Image | Copy image to clipboard |
 
-**Note**: The fullscreen image viewer displays the image covering the entire screen (like a lightbox), not system fullscreen (F11). While the cursor is in a text field (tag entry, prompt search), the single-key shortcuts go to the field instead. `C` only applies to popped-out viewer windows, which have a window to resize.
+**Note**: The fullscreen image viewer displays the image covering the entire screen (like a lightbox), not system fullscreen (F11). While the cursor is in a text field (tag entry, prompt search), the single-key shortcuts go to the field instead. `Enter` works even when a viewer button has focus — use `Space` to press that button; clicking a button does not leave it focused. `C` only applies to popped-out viewer windows, which have a window to resize.
 
 ## Command Palette
 

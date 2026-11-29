@@ -249,13 +249,28 @@ describe("ImageModal viewer shortcuts", () => {
     expect(toggleFullscreen).toHaveBeenCalledTimes(1);
   });
 
-  it("Enter does not fight a focused button's own activation", async () => {
+  it("Enter toggles fullscreen even when a viewer button has focus", async () => {
     render(<ImageModal image={makeImage()} onClose={() => {}} />);
 
+    // Enter is the viewer's key. preventDefault in the handler also suppresses
+    // the focused button's own Enter activation, so only one action fires.
     const fullscreenButton = screen.getByTitle("Fullscreen (Enter)");
     await press("Enter", {}, fullscreenButton);
 
-    expect(toggleFullscreen).not.toHaveBeenCalled();
+    expect(toggleFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not leave focus on a viewer button after a mouse click", () => {
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    // fireEvent reports whether the event was cancelled: the mousedown guard
+    // calls preventDefault on buttons, which suppresses the focus they would
+    // otherwise get (the click itself still fires).
+    expect(fireEvent.mouseDown(screen.getByTitle("Fullscreen (Enter)"))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByTitle("Collapse Sidebar (A)"))).toBe(false);
+
+    // Text fields must keep normal click-to-focus behaviour.
+    expect(fireEvent.mouseDown(screen.getByPlaceholderText("Add tag..."))).toBe(true);
   });
 
   it("does not toggle fullscreen while the tag field has focus", async () => {
