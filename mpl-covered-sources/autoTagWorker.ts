@@ -24,9 +24,9 @@
  *                   { type: 'complete', payload: { autoTags } }   — the accumulated CONCEPTS-only map for backward compatibility; per-image persistence (incl. the merged search vocabulary) happens on 'image-tagged'
  *                   { type: 'error',    payload: { error } }
  *
- *   Structured split (search enrichment v4): tags, search synonyms, and the
- *   main-subject CATEGORIES (zebra → "animal") come from ONE structured
- *   completion per image — {"concepts":[…≤15], "synonyms":[…≤6],
+ *   Structured split (search enrichment v4, prompt v5): tags, search synonyms,
+ *   and the main-subject CATEGORIES (zebra → "animal") come from ONE
+ *   structured completion per image — {"concepts":[…≤10], "synonyms":[…≤10],
  *   "categories":[…≤4]} (generateFlatTags — see TAGS_PROMPT). Concepts are
  *   the UI chips; synonyms + categories are hidden search vocabulary merged
  *   on lastSynonyms (categories last), persisted per image from the

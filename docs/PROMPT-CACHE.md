@@ -100,7 +100,7 @@ interface PromptEnrichmentRecord {
   modelId: string;            // RESOLVED tag model id (see §4.1)
   enrichmentVersion: number;  // SEARCH_ENRICHMENT_VERSION
   prompt: string;             // the EXACT string the LLM was given
-  concepts: string[];         // untruncated (module cap: MAX_TAGS_PER_IMAGE = 15)
+  concepts: string[];         // untruncated (module cap: MAX_TAGS_PER_IMAGE = 10)
   synonyms: string[];         // merged hidden vocabulary (synonyms + categories)
   source: 'llm';              // rule-based output is NOT cached (it is cheap and upgradeable)
   createdAt: number;

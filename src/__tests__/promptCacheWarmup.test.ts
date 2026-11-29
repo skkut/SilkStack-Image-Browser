@@ -47,11 +47,11 @@ vi.mock('../services/semanticSearchEngine', () => ({
   }),
 }));
 vi.mock('../services/aiBridge', () => ({
-  SEARCH_ENRICHMENT_VERSION: 4,
+  SEARCH_ENRICHMENT_VERSION: 5,
   TAG_GENERATION_MODEL_ID: 'default-tag-model',
   SIMILARITY_MATCH_THRESHOLD: 0.8,
-  MAX_TAGS_PER_IMAGE: 15,
-  MAX_SYNONYMS_PER_IMAGE: 6,
+  MAX_TAGS_PER_IMAGE: 10,
+  MAX_SYNONYMS_PER_IMAGE: 10,
   MAX_CATEGORIES_PER_IMAGE: 4,
   createStackingEngine: vi.fn(async () => ({
     generatePromptHash: (prompt: string) => `hash-${prompt}`,
@@ -118,7 +118,7 @@ const annotation = (imageId: string, overrides: Partial<ImageAnnotations> = {}):
   isAutoTagged: true,
   metadataTags: [],
   synonymTags: ['vulpes', 'animal'],
-  searchTagVersion: 4,
+  searchTagVersion: 5,
   addedAt: 1,
   updatedAt: 1,
   ...overrides,
@@ -154,13 +154,13 @@ describe('one-time prompt-cache warm-up', () => {
     await warmPromptCacheFromLibrary();
 
     const found = await getPromptEnrichments([
-      { modelId: 'resolved-tag-model', enrichmentVersion: 4, prompt: 'a red fox in snow' },
-      { modelId: 'resolved-tag-model', enrichmentVersion: 4, prompt: 'a blue owl at dusk' },
+      { modelId: 'resolved-tag-model', enrichmentVersion: 5, prompt: 'a red fox in snow' },
+      { modelId: 'resolved-tag-model', enrichmentVersion: 5, prompt: 'a blue owl at dusk' },
     ]);
     expect(found.size).toBe(1);
     expect(found.get(promptEnrichmentMapKey({
       modelId: 'resolved-tag-model',
-      enrichmentVersion: 4,
+      enrichmentVersion: 5,
       prompt: 'a red fox in snow',
     }))).toMatchObject({
       concepts: ['red fox', 'snowy forest'],

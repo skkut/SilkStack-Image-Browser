@@ -50,8 +50,8 @@ const state = vi.hoisted(() => {
 vi.mock('../services/aiBridge', () => ({
   TAG_GENERATION_MODEL_ID: state.HERMES_ID,
   TAGS_PROMPT: 'FAKE SYSTEM PROMPT',
-  MAX_TAGS_PER_IMAGE: 15,
-  MAX_SYNONYMS_PER_IMAGE: 6,
+  MAX_TAGS_PER_IMAGE: 10,
+  MAX_SYNONYMS_PER_IMAGE: 10,
   MAX_CATEGORIES_PER_IMAGE: 4,
   isAiAvailable: state.isAiAvailable,
   getAiLoadError: state.getAiLoadError,

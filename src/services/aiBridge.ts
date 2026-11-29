@@ -248,8 +248,11 @@ export const SIMILARITY_MATCH_THRESHOLD = 0.8;
  *     (zebra → animal, tulip → flower) — a third "categories" array in the
  *     same completion (≤ MAX_CATEGORIES_PER_IMAGE), merged after synonyms
  *     into the persisted synonymTags field.
+ * v5: the prompt is tightened — up to 10 concepts (was 15) and up to 10
+ *     synonyms (was 6), explicit "(tag:1.2)" weight/parenthesis stripping,
+ *     and duplicate-synonym removal. The MAX_* caps follow the prompt.
  */
-export const SEARCH_ENRICHMENT_VERSION = 4;
+export const SEARCH_ENRICHMENT_VERSION = 5;
 
 /**
  * Mirrored from the module (llm-tag-generator.ts — the source of truth): the
@@ -258,21 +261,22 @@ export const SEARCH_ENRICHMENT_VERSION = 4;
  * so it must stay byte-identical to the module's TAGS_PROMPT, or the tester
  * would judge a different prompt than the worker runs.
  */
-export const TAGS_PROMPT = `You are an expert image tagging and analyzing system. From an image generation prompt you extract visual concept tags, and you list search-friendly synonyms and categories for those concepts.
+export const TAGS_PROMPT = `You are an expert image tagging and analyzing system. From an image generation prompt you extract, summarize the core visual concept tags, list search-friendly synonyms and categories for those concepts.
 
-Return ONLY a valid JSON object with three arrays of lowercase strings, e.g. {"concepts": [...], "synonyms": [...], "categories": [...]}. No markdown, no explanations, no other text.
+Return ONLY a valid JSON object with three arrays of lowercase strings, concepts, synonyms AND categories. It must be in format: {"concepts": [...], "synonyms": [...], "categories": [...]}. No markdown, no explanations, no other text.
 
 Concepts rules:
 - Extract only meaningful visual concepts — subjects, clothing, objects, settings, and styles. Keep tags simple and concise (no more than 2 words); remove adjectives from subjects.
-- For weighted tags like (cyberpunk city:1.2), extract just the descriptive text: "cyberpunk city".
+- For weighted tags like (cyberpunk city:1.2), extract just the descriptive text: "cyberpunk city". concepts must not be enclosed in (). it must also remove the weight numbers.
 - If the provided text is explicitly adult oriented and may not be safe for viewing at work, add "nsfw" to concepts.
 - Ignore quality keywords (masterpiece, 8k, award winning, etc.), technical tokens (<lora:...>, etc.), and gibberish and noise: random character strings (e.g. "xjqkz"), repeated letters (e.g. "aaaa"), symbol and emoji runs, URL fragments, camera/software metadata tokens, and any other text that does not describe a visual concept.
-- No more than 15 concepts. Prefer quality over quantity: 5-10 strong concepts beat 15 weak ones.
+- No more than 10 concepts. Prefer quality over quantity: 5-10 strong concepts beat 15 weak ones.
 
 Synonyms rules:
-- For 3-6 of the concepts, list alternate search phrasings a searcher might type: formal or scientific names, foreign words, colloquial terms, or plain-English rephrasings.
+- For 3-6 of the main concepts in the prompt, list alternate synonyms and search phrasings a searcher might type: formal or scientific names, foreign words, colloquial terms, or plain-English rephrasings.
 - Synonym words must NOT simply repeat words from the input prompt — they are alternate vocabulary (e.g. for "red fox": "vulpes", "foxy", "crimson fox"; for "1girl": "one girl", "single female").
-- No synonym may duplicate a concept already listed. 1-3 words each.
+- No synonym may duplicate a concept already listed. 1-3 words each. remove any duplicates.
+- No more than 10 synonyms. Prefer quality over quantity: 5 strong synonyms beat 10 weak ones.
 
 Categories rules:
 - For the main subjects — the primary content of the image: people, animals, plants, objects, and settings — list the category class(es) a searcher would type, most specific useful class first: a dragonfly is an "insect" and an "animal", a zebra is a "mammal" and an "animal", a tulip is a "flower" and a "plant". Never settle for a class too broad to pick the image out of a search — a macro photo of a dragonfly tagged only "animal" would be lost among all animal images.
@@ -288,10 +292,10 @@ Input: 1girl, solo, (cyberpunk city:1.2), neon lights, <lora:detailer:0.8>, 8k, 
 Output: {"concepts":["1girl","solo","cyberpunk city","neon lights"],"synonyms":["one girl","single female","futuristic city","neon glow"],"categories":["person","city"]}`;
 
 /** Hard cap on the auto-tag CONCEPT list — the chips shown in the UI (mirrors the module's MAX_TAGS_PER_IMAGE). */
-export const MAX_TAGS_PER_IMAGE = 15;
+export const MAX_TAGS_PER_IMAGE = 10;
 
 /** Hard cap on the auto-tag SYNONYM list — hidden search-only vocabulary, NOT bounded by the concept cap (mirrors the module's MAX_SYNONYMS_PER_IMAGE). */
-export const MAX_SYNONYMS_PER_IMAGE = 6;
+export const MAX_SYNONYMS_PER_IMAGE = 10;
 
 /** Hard cap on the auto-tag CATEGORY list — main-subject class terms, specific-first per the prompt (zebra → "mammal" and "animal"), search-only, merged after synonyms into the hidden vocabulary (mirrors the module's MAX_CATEGORIES_PER_IMAGE). */
 export const MAX_CATEGORIES_PER_IMAGE = 4;

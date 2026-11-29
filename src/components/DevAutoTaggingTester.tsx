@@ -44,7 +44,8 @@ export default function DevAutoTaggingTester() {
   const [lastTime, setLastTime] = useState<number | null>(null);
   const [rawResponse, setRawResponse] = useState('');
   // Default prompt: the structured auto-tag system prompt the worker uses —
-  // ONE completion returning {"concepts":[…≤15], "synonyms":[…≤6]}.
+  // ONE completion returning {"concepts":[…≤10], "synonyms":[…≤10],
+  // "categories":[…≤4]}.
   const [systemPrompt, setSystemPrompt] = useState(TAGS_PROMPT);
   const systemPromptModified = systemPrompt !== TAGS_PROMPT;
 

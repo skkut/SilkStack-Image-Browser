@@ -103,11 +103,11 @@ vi.mock('../services/aiBridge', () => ({
     computePromptSimilarity: vi.fn(async () => 0.9),
     computeSimilarityGroupIds: vi.fn(async () => ({ groupIdToSimId: new Map() })),
   })),
-  SEARCH_ENRICHMENT_VERSION: 4,
+  SEARCH_ENRICHMENT_VERSION: 5,
   TAG_GENERATION_MODEL_ID: 'default-tag-model',
   SIMILARITY_MATCH_THRESHOLD: 0.8,
-  MAX_TAGS_PER_IMAGE: 15,
-  MAX_SYNONYMS_PER_IMAGE: 6,
+  MAX_TAGS_PER_IMAGE: 10,
+  MAX_SYNONYMS_PER_IMAGE: 10,
   MAX_CATEGORIES_PER_IMAGE: 4,
 }));
 vi.mock('../services/imageAnnotationsStorage', () => ({
@@ -223,7 +223,7 @@ describe('auto-tag prompt cache', () => {
     expect(worker).toBeTruthy();
     const start = worker.posted.find((message) => message.type === 'start');
     expect(start?.payload.images.map((image: { id: string }) => image.id)).toEqual(['a', 'c']);
-    expect(start?.payload.topN).toBe(15);
+    expect(start?.payload.topN).toBe(10);
 
     // The worker finishes the first prompt — both images must receive it.
     worker.emit('image-tagged', {
@@ -236,14 +236,14 @@ describe('auto-tag prompt cache', () => {
     expect(annotations.get('a')).toMatchObject({
       autoTags: ['red fox', 'snow'],
       synonymTags: ['vulpes', 'animal'],
-      searchTagVersion: 4,
+      searchTagVersion: 5,
       isAutoTagged: true,
       isSemanticIndexed: false,
     });
     expect(annotations.get('b')).toMatchObject({
       autoTags: ['red fox', 'snow'],
       synonymTags: ['vulpes', 'animal'],
-      searchTagVersion: 4,
+      searchTagVersion: 5,
       isSemanticIndexed: false,
     });
     expect(annotations.has('c')).toBe(false);
@@ -253,7 +253,7 @@ describe('auto-tag prompt cache', () => {
     const saved = promptCacheMocks.savePromptEnrichments.mock.calls[0][0][0];
     expect(saved).toMatchObject({
       modelId: 'resolved-tag-model',
-      enrichmentVersion: 4,
+      enrichmentVersion: 5,
       prompt: 'a red fox in snow',
       concepts: ['red fox', 'snow'],
       synonyms: ['vulpes', 'animal'],
@@ -268,12 +268,12 @@ describe('auto-tag prompt cache', () => {
     promptCacheMocks.store.set(
       promptCacheMocks.keyOf({
         modelId: 'resolved-tag-model',
-        enrichmentVersion: 4,
+        enrichmentVersion: 5,
         prompt: 'a red fox in snow',
       }),
       {
         modelId: 'resolved-tag-model',
-        enrichmentVersion: 4,
+        enrichmentVersion: 5,
         prompt: 'a red fox in snow',
         concepts: ['red fox', 'snowy forest'],
         synonyms: ['vulpes'],
@@ -309,8 +309,8 @@ describe('auto-tag prompt cache', () => {
 
     expect(FakeTaggingWorker.instances).toHaveLength(0);
     const annotations = useImageStore.getState().annotations;
-    expect(annotations.get('a')).toMatchObject({ autoTags: [], isAutoTagged: true, searchTagVersion: 4 });
-    expect(annotations.get('b')).toMatchObject({ autoTags: [], isAutoTagged: true, searchTagVersion: 4 });
+    expect(annotations.get('a')).toMatchObject({ autoTags: [], isAutoTagged: true, searchTagVersion: 5 });
+    expect(annotations.get('b')).toMatchObject({ autoTags: [], isAutoTagged: true, searchTagVersion: 5 });
   });
 
   it('reuses an already-enriched sibling annotation and warms the cache', async () => {
@@ -329,7 +329,7 @@ describe('auto-tag prompt cache', () => {
         isAutoTagged: true,
         metadataTags: [],
         synonymTags: ['vulpes'],
-        searchTagVersion: 4,
+        searchTagVersion: 5,
         addedAt: 1,
         updatedAt: 1,
       }],
