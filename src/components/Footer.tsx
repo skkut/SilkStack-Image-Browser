@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import ImageSizeSlider from './ImageSizeSlider';
-import { Grid3X3, List, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Eye, EyeOff, Layers, Layers2, Sparkles, Star, X, Unplug } from 'lucide-react';
+import { Grid3X3, List, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Eye, EyeOff, Layers, Layers2, Sparkles, Star, X, Unplug, Type } from 'lucide-react';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
 import { useAiFeaturesEnabled, useAiModelFeaturesEnabled, useSemanticSearchEnabled } from '../services/aiFeatureAccess';
@@ -175,6 +175,11 @@ const Footer: React.FC<FooterProps> = ({
     setDisplayStarredFirst(!displayStarredFirst);
     useImageStore.getState().filterAndSortImages();
   };
+  // Always-show-file-names is likewise a pure display preference (Settings →
+  // General). Unlike starred-first it needs no re-sort: each card subscribes
+  // to the setting itself, so its name strip re-renders in place.
+  const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
+  const setAlwaysShowFilenames = useSettingsStore((state) => state.setAlwaysShowFilenames);
   const indexingProgress = useImageStore((state) => state.progress);
   const pipelinePhase = useImageStore((state) => state.pipelinePhase);
   const semanticIndexProgress = useImageStore((state) => state.semanticIndexProgress);
@@ -411,6 +416,21 @@ const Footer: React.FC<FooterProps> = ({
             unloading={isUnloading}
           />
         )}
+        {/* Always-show-file-names toggle — quick access to Settings → General.
+            Like starred-first, a plain display preference: not license-gated. */}
+        <button
+          onClick={() => setAlwaysShowFilenames(!alwaysShowFilenames)}
+          className={`p-1.5 rounded-lg transition-all duration-200 ${
+            alwaysShowFilenames
+              ? 'text-blue-400 bg-blue-500/10'
+              : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'
+          }`}
+          title={alwaysShowFilenames ? 'Show file names on hover only' : 'Always show file names'}
+          aria-label={alwaysShowFilenames ? 'Show file names on hover only' : 'Always show file names'}
+          aria-pressed={alwaysShowFilenames}
+        >
+          <Type size={16} />
+        </button>
         {/* Starred-first toggle — quick access to Settings → Display; not an
             AI feature, so it is not gated by the license/master switches. */}
         <button

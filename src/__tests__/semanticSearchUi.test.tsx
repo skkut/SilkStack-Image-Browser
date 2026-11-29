@@ -487,6 +487,41 @@ describe('Footer starred-first toggle', () => {
   });
 });
 
+// ── Footer (always-show-file-names toggle) ────────────────────────────
+// Another quick-access mirror of a Settings → General display preference.
+// No re-sort assertion here on purpose: each card subscribes to the setting
+// itself, so nothing is sorted differently — ImageGrid's own wiring test
+// covers the name strip.
+
+describe('Footer always-show-file-names toggle', () => {
+  it('flips alwaysShowFilenames and reflects the new state', () => {
+    useSettingsStore.setState({ alwaysShowFilenames: false });
+    render(<Footer viewMode="grid" onViewModeChange={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Always show file names' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(button);
+
+    expect(useSettingsStore.getState().alwaysShowFilenames).toBe(true);
+    // The tooltip reflects the new state, so the same button now turns it off.
+    const active = screen.getByRole('button', { name: 'Show file names on hover only' });
+    expect(active.getAttribute('aria-pressed')).toBe('true');
+    expect(active.className).toContain('text-blue-400');
+
+    fireEvent.click(active);
+    expect(useSettingsStore.getState().alwaysShowFilenames).toBe(false);
+  });
+
+  it('shows the active state from the persisted preference', () => {
+    useSettingsStore.setState({ alwaysShowFilenames: true });
+    render(<Footer viewMode="grid" onViewModeChange={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Show file names on hover only' });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
 // ── SettingsModal (premium section) ───────────────────────────────────
 
 describe('SettingsModal semantic section (Phase 6)', () => {
