@@ -251,6 +251,10 @@ export const SIMILARITY_MATCH_THRESHOLD = 0.8;
  * v5: the prompt is tightened — up to 10 concepts (was 15) and up to 10
  *     synonyms (was 6), explicit "(tag:1.2)" weight/parenthesis stripping,
  *     and duplicate-synonym removal. The MAX_* caps follow the prompt.
+ * v5 (same version): the few-shot Examples block was removed — the model
+ *     was reusing the examples' wording instead of describing the actual
+ *     content. Deliberately NOT bumped: already-enriched images keep their
+ *     tags and cached prompts keep their results.
  */
 export const SEARCH_ENRICHMENT_VERSION = 5;
 
@@ -259,7 +263,9 @@ export const SEARCH_ENRICHMENT_VERSION = 5;
  * structured auto-tag system prompt. The module's own export wins at runtime
  * for the worker, but the tester passes THIS copy as its explicit override —
  * so it must stay byte-identical to the module's TAGS_PROMPT, or the tester
- * would judge a different prompt than the worker runs.
+ * would judge a different prompt than the worker runs. The prompt carries no
+ * worked examples — the former few-shot block biased outputs toward its own
+ * wording.
  */
 export const TAGS_PROMPT = `You are an expert image tagging and analyzing system. From an image generation prompt you extract, summarize the core visual concept tags, list search-friendly synonyms and categories for those concepts.
 
@@ -281,15 +287,8 @@ Synonyms rules:
 Categories rules:
 - For the main subjects — the primary content of the image: people, animals, plants, objects, and settings — list the category class(es) a searcher would type, most specific useful class first: a dragonfly is an "insect" and an "animal", a zebra is a "mammal" and an "animal", a tulip is a "flower" and a "plant". Never settle for a class too broad to pick the image out of a search — a macro photo of a dragonfly tagged only "animal" would be lost among all animal images.
 - Add the broader class only when a search for it would plausibly want this image; skip background props and minor elements (a fox in a forest gets no category for the trees).
-- For people the useful class is "person" — re-describing the subject (e.g. "female" for "1girl") is a synonym, not a category.
-- Plain common words, 1-2 words each. No more than 4 categories. No category may duplicate a concept or a synonym.
-
-Examples:
-Input: a red fox sitting in a snowy forest, digital painting
-Output: {"concepts":["red fox","snowy forest","digital painting"],"synonyms":["vulpes","foxy","winter woods"],"categories":["mammal","animal","wildlife"]}
-
-Input: 1girl, solo, (cyberpunk city:1.2), neon lights, <lora:detailer:0.8>, 8k, xjqkz, aaaa
-Output: {"concepts":["1girl","solo","cyberpunk city","neon lights"],"synonyms":["one girl","single female","futuristic city","neon glow"],"categories":["person","city"]}`;
+- For people the useful class is "person" — re-describing the subject is a synonym, not a category.
+- Plain common words, 1-2 words each. No more than 4 categories. No category may duplicate a concept or a synonym.`;
 
 /** Hard cap on the auto-tag CONCEPT list — the chips shown in the UI (mirrors the module's MAX_TAGS_PER_IMAGE). */
 export const MAX_TAGS_PER_IMAGE = 10;
