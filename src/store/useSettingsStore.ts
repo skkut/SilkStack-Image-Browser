@@ -62,6 +62,10 @@ interface SettingsState {
     library: number;
     smart: number;
     model: number;
+    /** The Albums tab's own bucket. Albums used to follow `library`; a
+     *  separate value keeps resizing album cards from moving the library
+     *  grid (the album detail grid follows this too). */
+    albums: number;
   };
 
   viewMode: 'grid' | 'list';
@@ -149,7 +153,7 @@ interface SettingsState {
   setSortOrder: (order: 'asc' | 'desc' | 'date-asc' | 'date-desc' | 'random') => void;
   toggleScanSubfolders: () => void;
   setImageSize: (size: number) => void;
-  setViewZoomLevel: (view: 'library' | 'smart' | 'model', size: number) => void;
+  setViewZoomLevel: (view: 'library' | 'smart' | 'model' | 'albums', size: number) => void;
 
   toggleViewMode: () => void;
   updateKeybinding: (scope: string, action: string, keybinding: string) => void;
@@ -206,6 +210,7 @@ export const useSettingsStore = create<SettingsState>()(
         library: 320,
         smart: 320,
         model: 320,
+        albums: 320,
       },
     
       viewMode: 'grid',
@@ -331,6 +336,7 @@ export const useSettingsStore = create<SettingsState>()(
           library: 320,
           smart: 320,
           model: 320,
+          albums: 320,
         },
       
         viewMode: 'grid',
@@ -384,6 +390,23 @@ export const useSettingsStore = create<SettingsState>()(
 
         if (state && typeof state.displayStarredFirst !== 'boolean') {
           state.displayStarredFirst = false;
+        }
+
+        // The Albums zoom bucket shipped after users existed. Persist merges
+        // shallowly, so a stored `viewZoomLevels` replaces the whole default
+        // object — the missing key would be `undefined` at every read site.
+        // Normalise all four buckets here instead of leaning on `??` in the
+        // slider, the wrapper and the album view.
+        if (state) {
+          const levels = state.viewZoomLevels as
+            | Partial<SettingsState['viewZoomLevels']>
+            | undefined;
+          state.viewZoomLevels = {
+            library: typeof levels?.library === 'number' ? levels.library : 320,
+            smart: typeof levels?.smart === 'number' ? levels.smart : 320,
+            model: typeof levels?.model === 'number' ? levels.model : 320,
+            albums: typeof levels?.albums === 'number' ? levels.albums : 320,
+          };
         }
 
         // Shipped after users existed — hover-only is the established behavior,

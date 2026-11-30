@@ -8,6 +8,7 @@ import { useContextMenu } from '../hooks/useContextMenu';
 import { compactOpenHint } from '../hooks/useImageSelection';
 import { safeLazy } from '../utils/safeLazy';
 import ImageContextMenu from './ImageContextMenu';
+import Footer from './Footer';
 
 // Lazy-load the package's AlbumsView when AI features are available. The
 // compile-time ternary lets Vite/Rolldown tree-shake the import() entirely
@@ -54,7 +55,14 @@ const AlbumsViewWrapper: React.FC = () => {
 
   const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
   const thumbnailsDisabled = useSettingsStore((state) => state.disableThumbnails);
-  const libraryImageSize = useSettingsStore((state) => state.viewZoomLevels.library);
+  // Albums have their own zoom bucket: the tab's slider must not move the
+  // library grid. `?? 320` is a belt-and-braces fallback for a settings file
+  // written before the bucket existed (the store backfills it on rehydrate).
+  const albumsImageSize = useSettingsStore(
+    (state) => state.viewZoomLevels.albums ?? 320,
+  );
+  const viewMode = useSettingsStore((state) => state.viewMode);
+  const toggleViewMode = useSettingsStore((state) => state.toggleViewMode);
 
   const {
     contextMenu,
@@ -176,7 +184,10 @@ const AlbumsViewWrapper: React.FC = () => {
         onRequestThumbnail={handleRequestThumbnail}
         thumbnailsDisabled={thumbnailsDisabled}
         alwaysShowFilenames={alwaysShowFilenames}
-        imageSize={libraryImageSize}
+        imageSize={albumsImageSize}
+        footer={
+          <Footer viewMode={viewMode} onViewModeChange={toggleViewMode} />
+        }
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}
       />

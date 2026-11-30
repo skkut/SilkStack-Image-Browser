@@ -7,10 +7,16 @@ const ImageSizeSlider: React.FC = () => {
   const activeView = useImageStore((state) => state.activeView);
   const { viewZoomLevels, setViewZoomLevel } = useSettingsStore();
   
-  // Current view might be 'library', 'smart', or 'model'
-  // If it's something else (unlikely), default to library
+  // Each tab with a grid keeps its own size. Anything else (the image table,
+  // transient views) follows the library bucket.
   const currentView = useMemo(() => {
-    if (activeView === 'smart' || activeView === 'model') return activeView;
+    if (
+      activeView === 'smart' ||
+      activeView === 'model' ||
+      activeView === 'albums'
+    ) {
+      return activeView;
+    }
     return 'library';
   }, [activeView]);
 

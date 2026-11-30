@@ -39,6 +39,7 @@ interface AlbumStorageModule {
 const ALBUMS_DB_NAME = 'silkstack-albums';
 
 let AlbumsView: React.ComponentType<Record<string, unknown>> | null = null;
+let storage: AlbumStorageModule | null = null;
 
 async function resetDatabase(): Promise<void> {
   await new Promise<void>((resolve) => {
@@ -72,6 +73,9 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
       default: React.ComponentType<Record<string, unknown>>;
     };
     AlbumsView = module.default;
+    storage = (await albumStorageModules[
+      ALBUM_STORAGE_KEY
+    ]()) as unknown as AlbumStorageModule;
   });
 
   beforeEach(async () => {
@@ -142,6 +146,55 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
         screen.getByRole('button', { name: 'Open album Favourites' }).textContent,
       ).toContain('1 photo');
     });
+  });
+
+  it('draws the overview card from several album photos and honours imageSize', async () => {
+    const album = await storage!.createAlbum('Collage');
+    const many = Array.from({ length: 5 }, (_, index) => ({
+      id: `img-${index}`,
+      name: `img-${index}.png`,
+      directoryId: 'C:/images',
+    }));
+    await storage!.addImagesToAlbum(album.id, many);
+
+    const requested = new Set<string>();
+    render(
+      React.createElement(AlbumsView!, {
+        images: many,
+        imageSize: 330,
+        onRequestThumbnail: (imageId: string) => requested.add(imageId),
+      }),
+    );
+
+    const card = await screen.findByRole('button', { name: 'Open album Collage' });
+    // Every one of the five member photos becomes a tile — the old card
+    // requested only the cover.
+    await waitFor(() => {
+      expect(requested.size).toBe(5);
+    });
+    expect([...requested].every((imageId) => imageId.startsWith('img-'))).toBe(
+      true,
+    );
+
+    // The album zoom bucket reaches the overview grid.
+    const grid = card.parentElement as HTMLElement;
+    expect(grid.style.gridTemplateColumns).toContain('330px');
+  });
+
+  it('renders a host-supplied footer below the content', async () => {
+    render(
+      React.createElement(AlbumsView!, {
+        images,
+        footer: React.createElement(
+          'div',
+          { 'data-testid': 'host-footer' },
+          'Host footer',
+        ),
+      }),
+    );
+
+    await screen.findByText('No albums yet');
+    expect(screen.getByTestId('host-footer')).toBeTruthy();
   });
 
   it('does not offer photos from disconnected folders, and offers them again once connected', async () => {
