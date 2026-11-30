@@ -14,8 +14,9 @@ import type { ImageAnnotations } from '../types';
 // fake-indexeddb is a full in-memory IndexedDB implementation (not a mock),
 // so these tests exercise the REAL storage code path — the same one the
 // store's auto-tag 'complete' handler and runSemanticIndexNow use. The
-// auto-tag gate (needsSearchEnrichment) keys on annotation.searchTagVersion
-// and the semantic gate (needsSemanticIndexing) keys on isSemanticIndexed;
+// auto-tag gate (needsSearchEnrichment) keys on the PRESENCE of
+// annotation.searchTagVersion and the semantic gate (needsSemanticIndexing)
+// keys on isSemanticIndexed;
 // if a stamp did not survive the save→load round-trip, every image would be
 // re-tagged / re-embedded on every app start regardless of the in-memory gate.
 

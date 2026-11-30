@@ -26,7 +26,7 @@ Today every gate in the AI pipeline is **per image**:
 
 | Gate | Where | Effect |
 |---|---|---|
-| `searchTagVersion !== SEARCH_ENRICHMENT_VERSION` | `src/store/useImageStore.ts` (`needsSearchEnrichment`) | every un-enriched image is sent to the LLM, even when 200 images share one prompt |
+| `searchTagVersion === undefined` | `src/store/useImageStore.ts` (`needsSearchEnrichment`) | every un-enriched image is sent to the LLM, even when 200 images share one prompt — any stamp closes the gate, so a version change never re-enriches |
 | `!isSemanticIndexed` | `useImageStore.ts` (`needsSemanticIndexing`) | every un-stamped image is sent to the coordinator |
 | `textHash` / `promptHash` per imageId | `ai-intelligence/src/coordinator/semanticSearchEngine.ts` (`indexImages`) | Δ works, but only against *that image's own* record |
 
@@ -168,10 +168,10 @@ call the model → fan out** pipeline.
 3. **Cache lookup** — one transaction, `get([modelId, version, prompt])` per distinct
    prompt.
 4. **Upgrade bridge** (cache miss only): search the in-memory `images` + `annotations` for
-   any image with the same prompt whose annotation is already enriched at the current
-   version. If found, reuse its `autoTags` + `synonymTags`, and write the cache row
-   (write-behind). This is what makes the change free for existing libraries — their tags
-   are already in annotations, they just were never keyed by prompt.
+   any image with the same prompt whose annotation carries a **stamp** (any version — the
+   value is not compared). If found, reuse its `autoTags` + `synonymTags`, and write the
+   cache row (write-behind). This is what makes the change free for existing libraries —
+   their tags are already in annotations, they just were never keyed by prompt.
 5. **Persist everything hydrated** in batches (`bulkSaveAnnotations` per prompt group, one
    state patch), reusing the existing `persistImageTags` logic (which also clears
    `isSemanticIndexed` so the semantic phase re-checks the text — the embedding cache
@@ -265,7 +265,7 @@ vectors. The `meta` marker makes the first pipeline round after the cache databa
 created or upgraded (v1 → v2) run a backfill **before** the AI phases:
 
 1. **Enrichments** — one row per distinct prompt that any image was already enriched for
-   at the current `SEARCH_ENRICHMENT_VERSION` (concepts + hidden vocabulary).
+   (any stamped version — the value is not compared; concepts + hidden vocabulary).
 2. **Vectors** — `warmEmbeddingCache()` on the coordinator promotes every per-image
    `semanticVectors` / `promptVectors` record matching the active model/dimension/
    `PROMPT_TEXT_VERSION` into the two embedding caches. Storage reads only: no worker, no
@@ -297,10 +297,15 @@ the marker, so an explicit clear is not undone by a re-warm.
 - **Auto-tag output must not be cached from the rule-based fallback.** The worker's
   `image-tagged` payload has `synonyms` only on the LLM path; use its presence as the
   signal. If the LLM later becomes available, the prompt is processed again.
-- **Version bumps are the invalidation mechanism.** `SEARCH_ENRICHMENT_VERSION` and
-  `PROMPT_TEXT_VERSION` are part of the keys. Editing `TAGS_PROMPT` without bumping
-  `SEARCH_ENRICHMENT_VERSION` would silently serve stale tags — keep the existing
-  convention explicit and cover it in review/tests.
+- **Version bumps are not an invalidation mechanism (by policy).** `SEARCH_ENRICHMENT_VERSION`
+  and `PROMPT_TEXT_VERSION` are part of the cache keys. The auto-tag gate
+  (`needsSearchEnrichment`) checks for a stamp's **presence**, not its value: any stamped
+  image is done, so neither a prompt edit nor an accidental version bump can re-enrich an
+  existing library. Existing tags and cached prompt results keep serving; only prompts never
+  seen before run the new prompt. The value still labels the persisted tag contract and
+  namespaces the prompt cache. Re-tagging is explicit only: **Clear Auto-Tags** /
+  **Reprocess Images** reset the stamps. Keep this policy in the constant's comments on
+  both sides and cover it in review/tests.
 - **Model switches.** Embedding model id + dimension are in every embedding key; tag model
   id is in every enrichment key. Old rows become unreachable but harmless (GC optional,
   see §8).
@@ -356,7 +361,8 @@ App (`src/__tests__/`):
   cache hit creates no worker and hydrates every sibling with identical tags/synonyms;
   fan-out persistence patches state; prompt-less images bypass the worker; cancellation;
   `clearAutoTags` purges and a following run does **not** re-hydrate; a changed tag model
-  or enrichment version misses.
+  or enrichment version misses the cache (it never re-enriches a stamped image — the gate
+  checks stamp presence).
 - Extend `reprocessStore.test.ts` — caches survive `clearDerivedImageData`; annotations
   promoted into the cache before the wipe; the rebuild produces identical tags without a
   model call.

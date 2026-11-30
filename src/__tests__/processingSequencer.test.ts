@@ -152,8 +152,8 @@ const dir = (id: string, path: string, isConnected: boolean): any => ({
   isConnected,
 });
 
-// Already-enriched annotation — needsSearchEnrichment sees the current
-// version and skips, so auto-tag no-ops for this image.
+// Already-enriched annotation — needsSearchEnrichment sees the stamp (any
+// value) and skips, so auto-tag no-ops for this image.
 const enrichedAnnotation = (imageId: string): ImageAnnotations => ({
   imageId,
   isFavorite: false,
@@ -323,13 +323,17 @@ describe('auto-tag idempotency — the enrichment gate holds across a round', ()
 
   it('a round sends ONLY never-enriched images to the auto-tag worker', async () => {
     const tagged = createImage({ id: 'tagged', name: 'fox.png', directoryId: 'dir1', prompt: 'a red fox' });
+    const stale = createImage({ id: 'stale', name: 'owl.png', directoryId: 'dir1', prompt: 'a blue owl' });
     const fresh = createImage({ id: 'fresh', name: 'whale.png', directoryId: 'dir1', prompt: 'a blue whale' });
     useImageStore.setState({
-      images: [tagged, fresh],
-      filteredImages: [tagged, fresh],
+      images: [tagged, stale, fresh],
+      filteredImages: [tagged, stale, fresh],
       directories: [dir('dir1', 'C:/lib', true)],
       annotations: new Map([
         ['tagged', fullyAnalyzed('tagged', 'a red fox')],
+        // An older stamp is just as closed as the current one — prompt
+        // changes must never re-enrich (gate policy).
+        ['stale', { ...fullyAnalyzed('stale', 'a blue owl'), searchTagVersion: 1 }],
         // 'fresh' deliberately has NO annotation → needs tagging
       ]),
     });
@@ -338,7 +342,7 @@ describe('auto-tag idempotency — the enrichment gate holds across a round', ()
     await vi.waitFor(() => { expect(FakeTaggingWorker.lastInstance).toBeTruthy(); });
     const start = FakeTaggingWorker.lastInstance!.posted.find((m) => m.type === 'start');
     const ids = (start!.payload.images as Array<{ id: string }>).map((i) => i.id).sort();
-    expect(ids).toEqual(['fresh']); // 'tagged' is already enriched → skipped
+    expect(ids).toEqual(['fresh']); // both stamped images are skipped — any version closes the gate
     completeRun(FakeTaggingWorker.lastInstance!, { fresh: [{ tag: 'whale', sourceType: 'prompt' }] });
     await round;
   });
@@ -520,15 +524,15 @@ describe('semantic-index idempotency — the isSemanticIndexed gate holds across
   });
 
   it('auto-tag completion clears isSemanticIndexed so phase 4 re-embeds the fresh tags', async () => {
-    // Legacy v1 record: needs the one-time re-enrichment (v1→v2 migration)
-    // AND was already indexed — but the new auto-tags change the index text,
-    // so the completion must clear the stamp and phase 4 must re-embed.
+    // Never-enriched record (NO version stamp) that was already indexed — the
+    // new auto-tags change the index text, so the completion must clear the
+    // semantic stamp and phase 4 must re-embed.
     const img = createImage({ id: 'imgA', name: 'red fox.png', directoryId: 'dir1', prompt: 'a red fox' });
     useImageStore.setState({
       images: [img],
       filteredImages: [img],
       directories: [dir('dir1', 'C:/lib', true)],
-      annotations: new Map([['imgA', { ...indexedAnnotation('imgA', 'a red fox'), searchTagVersion: 1 }]]),
+      annotations: new Map([['imgA', { ...indexedAnnotation('imgA', 'a red fox'), searchTagVersion: undefined }]]),
     });
 
     // Hold phase 4 open so we can observe the cleared stamp mid-round.

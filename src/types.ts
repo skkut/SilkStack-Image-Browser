@@ -1278,7 +1278,7 @@ export interface IndexedImage {
   autoTags?: string[]; // Auto-generated tags from LLM analysis
   isAutoTagged?: boolean; // Whether the image has been processed by the auto-tagging engine
   synonymTags?: string[]; // Hidden search-only vocabulary — synonyms + main-subject categories (written fresh by the auto-tag pass; synonyms since v3, categories appended since v4 — the v2 flat merge wrote them empty; kept for persisted records; dual-read with `synonyms` by the indexer)
-  searchTagVersion?: number; // SEARCH_ENRICHMENT_VERSION this image was enriched with; drives auto-tag idempotency
+  searchTagVersion?: number; // Version this image was enriched with; PRESENCE closes the auto-tag gate (value not compared)
   metadataTags?: string[]; // Tags imported from image file metadata
   stackGroupId?: string; // Prompt hash — groups images with identical prompts into stacks
   isStackAnalyzed?: boolean; // Whether the image has been checked for stack membership
@@ -1299,7 +1299,7 @@ export interface ImageAnnotations {
   autoTags: string[]; // Auto-generated tags from LLM analysis
   isAutoTagged?: boolean; // Whether the image has been processed by the auto-tagging engine
   synonymTags?: string[]; // Hidden search-only vocabulary — synonyms + main-subject categories (written fresh by the auto-tag pass; synonyms since v3, categories appended since v4 — the v2 flat merge wrote them empty; kept for persisted records; dual-read with `synonyms` by the indexer)
-  searchTagVersion?: number; // SEARCH_ENRICHMENT_VERSION this image was enriched with; drives auto-tag idempotency
+  searchTagVersion?: number; // Version this image was enriched with; PRESENCE closes the auto-tag gate (value not compared)
   isSemanticIndexed?: boolean; // Whether this image's current index text has been embedded into the semantic vector store; drives semantic-index idempotency (see needsSemanticIndexing)
   metadataTags: string[]; // Tags imported from image file metadata
   stackGroupId?: string; // Prompt hash — groups images with identical prompts into stacks

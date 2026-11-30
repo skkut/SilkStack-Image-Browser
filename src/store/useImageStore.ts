@@ -59,14 +59,16 @@ import {
     type BaseModelResolveStatus,
 } from '../services/baseModelTable';
 
-// Search-enrichment idempotency gate (mirrors SEARCH_ENRICHMENT_VERSION in
-// the ai-intelligence worker — that module is the source of truth). An image
-// needs (re)tagging when its stored version differs from the current one:
-// never-tagged images carry no version, and images tagged before the flat
-// merged tag list (v2) existed are isAutoTagged but version-less, so they
-// get re-tagged exactly once on the next auto-tag run.
+// Search-enrichment idempotency gate. An image needs tagging only when it
+// carries NO searchTagVersion stamp — the stamp's VALUE is deliberately not
+// compared. Policy: a prompt change (and therefore a prompt-version change)
+// must never re-enrich an existing library; old tags and prompt-cache results
+// keep serving, and only prompts never seen before run the new prompt. The
+// version is still written (and namespaces the prompt cache) for provenance.
+// Legacy records with isAutoTagged but no stamp re-tag exactly once. Clear
+// Auto-Tags and Reprocess Images are the explicit ways to re-open this gate.
 export const needsSearchEnrichment = (annotation?: ImageAnnotations): boolean =>
-    annotation?.searchTagVersion !== SEARCH_ENRICHMENT_VERSION;
+    annotation?.searchTagVersion === undefined;
 
 // Semantic-index idempotency gate. An image needs embedding when it has never
 // been indexed with its current index text. Writers that CHANGE the index
@@ -404,7 +406,9 @@ export async function warmPromptCacheFromLibrary(): Promise<void> {
             const promptByImageId = new Map(images.map(img => [img.id, img.prompt || '']));
             const byPrompt = new Map<string, { tags: string[]; synonyms: string[] }>();
             for (const [imageId, annotation] of annotations) {
-                if (annotation.searchTagVersion !== SEARCH_ENRICHMENT_VERSION) continue;
+                // Any stamp is authoritative: a version change never invalidates
+                // existing tags (gate policy). Skip only never-enriched records.
+                if (annotation.searchTagVersion === undefined) continue;
                 const prompt = promptByImageId.get(imageId) || '';
                 if (!prompt.trim() || byPrompt.has(prompt)) continue;
                 const tags = annotation.autoTags ?? [];
@@ -3720,16 +3724,16 @@ export const useImageStore = create<ImageState>((set, get) => {
             }
             if (__autoTagRunSeq !== runSeq) return runPromise;
 
-            // Upgrade bridge / partial-library bridge: an image whose
-            // annotation is already enriched at the current version carries
-            // this prompt's result even when the cache has no row yet. This
-            // is what makes the change free for existing libraries — their
-            // tags already exist, they were just never keyed by prompt.
+            // Upgrade bridge / partial-library bridge: a stamped sibling
+            // annotation carries this prompt's result even when the cache has
+            // no row yet. ANY version is trusted — a version change never
+            // invalidates existing tags (gate policy) — so an older-stamped
+            // library still seeds newer siblings without a model call.
             const annotatedEnrichmentByPrompt = new Map<string, { tags: string[]; synonyms: string[] }>();
             if (cacheHits.size < promptList.length) {
                 const promptByImageId = new Map(images.map(img => [img.id, img.prompt || '']));
                 for (const [imageId, annotation] of annotations) {
-                    if (annotation.searchTagVersion !== SEARCH_ENRICHMENT_VERSION) continue;
+                    if (annotation.searchTagVersion === undefined) continue;
                     const tags = annotation.autoTags ?? [];
                     const synonyms = annotation.synonymTags ?? [];
                     if (tags.length === 0 && synonyms.length === 0) continue;
@@ -4798,7 +4802,8 @@ export const useImageStore = create<ImageState>((set, get) => {
                 const promptByImageId = new Map(promotionState.images.map(img => [img.id, img.prompt || '']));
                 const byPrompt = new Map<string, { tags: string[]; synonyms: string[] }>();
                 for (const [imageId, annotation] of promotionState.annotations) {
-                    if (annotation.searchTagVersion !== SEARCH_ENRICHMENT_VERSION) continue;
+                    // Any stamp counts — Reprocess must not lose older-version results.
+                    if (annotation.searchTagVersion === undefined) continue;
                     const prompt = promptByImageId.get(imageId) || '';
                     if (!prompt.trim() || byPrompt.has(prompt)) continue;
                     const tags = annotation.autoTags ?? [];

@@ -231,9 +231,16 @@ export const SIMILARITY_MATCH_THRESHOLD = 0.8;
 /**
  * Enrichment version for the auto-tag pass — must match ai-intelligence's
  * SEARCH_ENRICHMENT_VERSION (ai-intelligence/src/modules/llm-tag-generator.ts,
- * the source of truth). Images whose annotation.searchTagVersion !== this
- * value are (re-)tagged by the next auto-tag run, so bumping it re-tags the
- * whole library once.
+ * the source of truth). Images with NO annotation.searchTagVersion stamp are
+ * tagged by the next auto-tag run; any stamp counts as done.
+ *
+ * POLICY — prompt edits NEVER re-enrich. Changing TAGS_PROMPT must NOT bump
+ * this constant: already-enriched images keep their tags and cached prompt
+ * results; only prompts never seen before run the new prompt. The gate
+ * (needsSearchEnrichment) checks for a stamp's PRESENCE, not its value, so an
+ * accidental bump cannot re-enrich an existing library either; the value is
+ * still written and namespaces the prompt cache. Bump only to label a changed
+ * persisted tag contract (response shape, MAX_* caps, validation).
  *
  * v2: tags + search synonyms merged into ONE bounded flat list.
  * v3: structured split — one completion returns
@@ -266,6 +273,10 @@ export const SEARCH_ENRICHMENT_VERSION = 5;
  * would judge a different prompt than the worker runs. The prompt carries no
  * worked examples — the former few-shot block biased outputs toward its own
  * wording.
+ *
+ * Editing this text must NOT bump SEARCH_ENRICHMENT_VERSION (see its POLICY
+ * note): existing tags and cached prompt results are kept; only prompts never
+ * seen before run the new prompt.
  */
 export const TAGS_PROMPT = `You are an expert image tagging and analyzing system. From an image generation prompt you extract, summarize the core visual concept tags, list search-friendly synonyms and categories for those concepts.
 

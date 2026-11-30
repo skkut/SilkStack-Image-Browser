@@ -843,8 +843,8 @@ describe('needsSearchEnrichment', () => {
     expect(needsSearchEnrichment({ ...base, isAutoTagged: true })).toBe(true);
   });
 
-  it('returns true when the stored version is stale (a future version bump re-tags the library once)', () => {
-    expect(needsSearchEnrichment({ ...base, searchTagVersion: 1 })).toBe(true);
+  it('returns false for ANY stored version — a version change never re-enriches (policy)', () => {
+    expect(needsSearchEnrichment({ ...base, searchTagVersion: 1 })).toBe(false);
   });
 
   it('returns false when the stored version matches SEARCH_ENRICHMENT_VERSION (skip — already tagged)', () => {

@@ -131,7 +131,7 @@ beforeEach(async () => {
   const images = [
     createImage('a', 'a red fox in snow'),
     createImage('b', 'a red fox in snow'), // same prompt — one cache row
-    createImage('c', 'a blue owl at dusk'), // old enrichment version — skipped
+    createImage('c', 'a blue owl at dusk'), // older stamp — still warmed (version not compared)
   ];
   useImageStore.setState({
     images,
@@ -157,7 +157,7 @@ describe('one-time prompt-cache warm-up', () => {
       { modelId: 'resolved-tag-model', enrichmentVersion: 5, prompt: 'a red fox in snow' },
       { modelId: 'resolved-tag-model', enrichmentVersion: 5, prompt: 'a blue owl at dusk' },
     ]);
-    expect(found.size).toBe(1);
+    expect(found.size).toBe(2);
     expect(found.get(promptEnrichmentMapKey({
       modelId: 'resolved-tag-model',
       enrichmentVersion: 5,
@@ -167,13 +167,24 @@ describe('one-time prompt-cache warm-up', () => {
       synonyms: ['vulpes', 'animal'],
       source: 'llm',
     });
+    // An older stamp is still trusted — version changes never invalidate
+    // existing tags (gate policy), so its prompt warms at the CURRENT version.
+    expect(found.get(promptEnrichmentMapKey({
+      modelId: 'resolved-tag-model',
+      enrichmentVersion: 5,
+      prompt: 'a blue owl at dusk',
+    }))).toMatchObject({
+      concepts: ['blue owl'],
+      synonyms: [],
+      source: 'llm',
+    });
 
     // The module-side backfill ran (its own promotion is covered there), and
     // its counts are recorded on the marker.
     expect(warmEmbeddingCacheMock).toHaveBeenCalledTimes(1);
     await expect(getPromptCacheWarmup()).resolves.toMatchObject({
       version: 1,
-      enrichmentCount: 1,
+      enrichmentCount: 2,
       textPromoted: 2,
       promptPromoted: 3,
     });
