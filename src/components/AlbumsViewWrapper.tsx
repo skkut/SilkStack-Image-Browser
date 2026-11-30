@@ -88,8 +88,8 @@ const AlbumsViewWrapper: React.FC = () => {
   }, []);
 
   // The Add photos picker follows the library's connected-drive rule: a
-  // detached folder contributes nothing. Existing album entries are left
-  // alone by the module (see AlbumsView's prop docs).
+  // detached folder contributes nothing. Existing album entries are kept but
+  // hidden while their folder is offline (see AlbumsView's prop docs).
   const unavailableDirectoryIds = useMemo(
     () =>
       new Set(

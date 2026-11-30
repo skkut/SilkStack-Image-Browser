@@ -46,7 +46,13 @@ async function resetDatabase(): Promise<void> {
     const request = indexedDB.deleteDatabase(ALBUMS_DB_NAME);
     request.onsuccess = () => resolve();
     request.onerror = () => resolve();
-    request.onblocked = () => resolve();
+    // Do NOT resolve on `blocked`: the storage module closes any open
+    // connection via its `versionchange` handler, and then the delete
+    // completes. Resolving early leaves the previous test's albums behind,
+    // so the next test never sees the empty state.
+    request.onblocked = () => {
+      /* Wait for onsuccess. */
+    };
   });
 }
 
@@ -136,6 +142,8 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await screen.findByText('Add photos to Favourites');
     fireEvent.click(screen.getByTitle('a.png'));
     fireEvent.click(screen.getByRole('button', { name: /add 1 photo/i }));
+    // Wait for the picker to close; its tile also has title="a.png".
+    await screen.findByText('1 photo added to the album.');
     await screen.findByTitle('a.png');
 
     fireEvent.click(screen.getByRole('button', { name: /^Albums$/ }));
@@ -236,7 +244,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     expect(await screen.findByTitle('offline.png')).toBeTruthy();
   });
 
-  it('stops resolving thumbnails for existing album entries on a disconnected folder', async () => {
+  it('hides an album entry while its folder is disconnected', async () => {
     const allImages = [
       ...images,
       { id: 'img-offline', name: 'offline.png', directoryId: 'D:/offline' },
@@ -259,10 +267,14 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await screen.findByText('Add photos to Detach check');
     fireEvent.click(screen.getByTitle('offline.png'));
     fireEvent.click(screen.getByRole('button', { name: /add 1 photo/i }));
+    // The picker's tiles carry the same titles as the album grid's, so wait
+    // for the add to finish (notice + picker closed) before asserting on the
+    // grid — otherwise the picker tile satisfies findByTitle.
+    await screen.findByText('1 photo added to the album.');
     await screen.findByTitle('offline.png');
     expect(screen.queryByText('Unavailable')).toBeNull();
 
-    // Disconnect → the row stays in the album, but its thumbnail is gone.
+    // Disconnect → the row is hidden entirely. No tile and no placeholder.
     view.rerender(
       React.createElement(AlbumsView!, {
         images: allImages,
@@ -270,8 +282,13 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
       }),
     );
     await waitFor(() => {
-      expect(screen.getByText('Unavailable')).toBeTruthy();
+      expect(screen.getByText('No available photos')).toBeTruthy();
     });
+    expect(screen.queryByTitle(/offline\.png/)).toBeNull();
+    expect(screen.queryByText('Unavailable')).toBeNull();
+    // Available/total, with no explanatory "disconnected folder" copy.
+    expect(screen.getByText('0/1 photo')).toBeTruthy();
+    expect(screen.queryByText(/disconnected folder/i)).toBeNull();
 
     // Reconnect → the same membership renders again.
     view.rerender(
@@ -280,10 +297,63 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
         unavailableDirectoryIds: new Set<string>(),
       }),
     );
-    await waitFor(() => {
-      expect(screen.queryByText('Unavailable')).toBeNull();
+    expect(await screen.findByTitle('offline.png')).toBeTruthy();
+    expect(screen.queryByText('No available photos')).toBeNull();
+    expect(screen.getByText('1 photo')).toBeTruthy();
+  });
+
+  it('hides only the disconnected photos from a mixed album', async () => {
+    const allImages = [
+      ...images,
+      { id: 'img-offline', name: 'offline.png', directoryId: 'D:/offline' },
+    ];
+    const offline = new Set(['D:/offline']);
+
+    const view = render(
+      React.createElement(AlbumsView!, { images: allImages }),
+    );
+
+    await screen.findByText('No albums yet');
+    fireEvent.click(screen.getByRole('button', { name: /create your first album/i }));
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Mixed check' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /^Create album$/ }));
+    await screen.findByRole('heading', { name: 'Mixed check' });
+
+    await clickAddPhotos();
+    await screen.findByText('Add photos to Mixed check');
+    fireEvent.click(screen.getByTitle('a.png'));
+    fireEvent.click(screen.getByTitle('offline.png'));
+    fireEvent.click(screen.getByRole('button', { name: /add 2 photos/i }));
+    // Wait for the picker to close before reading the album grid — its tiles
+    // share the same titles.
+    await screen.findByText('2 photos added to the album.');
+    await screen.findByTitle('a.png');
     expect(screen.getByTitle('offline.png')).toBeTruthy();
+
+    view.rerender(
+      React.createElement(AlbumsView!, {
+        images: allImages,
+        unavailableDirectoryIds: offline,
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('1/2 photos')).toBeTruthy();
+    });
+    expect(screen.queryByTitle(/offline\.png/)).toBeNull();
+    expect(screen.getByTitle('a.png')).toBeTruthy();
+    expect(screen.queryByText(/disconnected folder/i)).toBeNull();
+    expect(screen.queryByText('No available photos')).toBeNull();
+
+    view.rerender(
+      React.createElement(AlbumsView!, {
+        images: allImages,
+        unavailableDirectoryIds: new Set<string>(),
+      }),
+    );
+    expect(await screen.findByTitle('offline.png')).toBeTruthy();
+    expect(screen.getByText('2 photos')).toBeTruthy();
   });
 });
 
