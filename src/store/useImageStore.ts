@@ -243,6 +243,14 @@ let __semanticIndexQueuedForce = false;
 // bar advances monotonically across chunks and reads as "image n of N".
 // Non-null only while a chunked run is active.
 let __semanticChunkRun: { offset: number; chunkLength: number; total: number } | null = null;
+// True while a semantic index run owns the coordinator's progress channel.
+// That channel is SHARED by every coordinator operation: the vector-similarity
+// phase's prompt-vector backfill (embedPromptVectors) and the model load a
+// semantic search triggers both report through it. Only a run that will reach
+// its `finally` may drive the footer pill — an unowned report opens
+// "Semantic indexing N/N images" and nothing ever closes it (the stuck
+// "Reused 0 cached prompt vectors" pill is exactly that leak).
+let __semanticIndexRunActive = false;
 
 /**
  * Δ-index chunk size. Stamps are persisted per chunk DURING the run — the
@@ -318,6 +326,12 @@ const getSemanticCoordinator = async (): Promise<SemanticSearchCoordinator> => {
     if (!__semanticCoordinator) {
         const { SemanticSearchCoordinator } = await import('../services/semanticSearchEngine');
         __semanticCoordinator = new SemanticSearchCoordinator((progress) => {
+            // Only the semantic index run owns this channel (see
+            // __semanticIndexRunActive). Reports from the prompt-vector
+            // backfill in the vector-similarity phase — and model loads fired
+            // by a semantic search — have no completion hook that would close
+            // the pill, so they must not open it.
+            if (!__semanticIndexRunActive) return;
             // Chunked runs report progress relative to the current chunk, in
             // image space: the engine's per-chunk total is the number of images
             // it was handed, so it matches chunkLength exactly. Offset it into
@@ -501,6 +515,10 @@ export async function runSemanticIndexNow(options?: { force?: boolean; chunkSize
 
     const chunkSize = Math.max(1, options?.chunkSize ?? SEMANTIC_INDEX_CHUNK_SIZE);
 
+    // This run owns the coordinator's progress channel until the finally
+    // below — every report outside this window is some other operation's.
+    __semanticIndexRunActive = true;
+
     try {
         const coordinator = await getSemanticCoordinator();
         if (force) {
@@ -586,7 +604,9 @@ export async function runSemanticIndexNow(options?: { force?: boolean; chunkSize
     } finally {
         // Always close the progress bar — success, failure, or cancel.
         // Without this the bar sticks at the last progress event
-        // (e.g. "100/100 — Finish loading on WebGPU") forever.
+        // (e.g. "100/100 — Finish loading on WebGPU") forever. Close the
+        // channel FIRST so a late report cannot reopen the pill after it.
+        __semanticIndexRunActive = false;
         __semanticChunkRun = null;
         useImageStore.getState().setSemanticIndexProgress(null);
     }

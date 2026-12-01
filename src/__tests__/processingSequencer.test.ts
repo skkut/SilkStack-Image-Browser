@@ -701,6 +701,25 @@ describe('semantic chunked Δ-indexing — per-chunk stamps persist DURING the r
     await run;
     expect(useImageStore.getState().semanticIndexProgress).toBeNull(); // closed in finally
   });
+
+  it('ignores coordinator progress reports once the run has closed the channel (stuck-pill regression)', async () => {
+    setupImages(['a']);
+    await useImageStore.getState().semanticIndexImages({ chunkSize: 1 });
+    expect(useImageStore.getState().semanticIndexProgress).toBeNull();
+
+    const engine = semanticConstructorCallbacks.onProgress!;
+    // The vector-similarity phase backfills prompt vectors through the SAME
+    // coordinator channel. That report used to stick in the footer as
+    // "Semantic indexing 2/2 images — Reused 0 cached prompt vectors" because
+    // nothing closes the pill after a backfill finishes.
+    engine({ current: 2, total: 2, message: 'Reused 0 cached prompt vectors' });
+    expect(useImageStore.getState().semanticIndexProgress).toBeNull();
+
+    // A semantic search can trigger a model load, which reports here too —
+    // search has no completion hook of its own, so it must not open the pill.
+    engine({ current: 100, total: 100, message: 'Finish loading on WebGPU', loadingModel: true });
+    expect(useImageStore.getState().semanticIndexProgress).toBeNull();
+  });
 });
 
 describe('startAutoTagging scope (view vs library)', () => {
