@@ -188,27 +188,30 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
             {/* Right Side - Actions (Search & Settings) */}
             <div className="flex items-center gap-2 min-w-0 pr-1 ml-auto">
-                {/* Search Bar — hidden in Albums: the tab shows a manual
-                    collection, not the filtered library, so a search box here
-                    would silently do nothing. */}
-                {activeView && activeView !== 'albums' && (
+                {/* Search Bar — available in every view. In Albums the same
+                    query filters album names on the overview and photo
+                    metadata inside an open album (the host shares the
+                    library's matcher); semantic ranking does not apply there,
+                    so its sparkles toggle is hidden. */}
+                {activeView && (
                     <div className="flex items-center h-full mr-1 min-w-0 flex-1 justify-end" style={{ WebkitAppRegion: 'no-drag' } as any}>
                         <SearchBar
                             value={searchQuery}
                             onChange={setSearchQuery}
-                            semanticAvailable={semanticAvailable}
-                            semanticMode={semanticMode}
+                            semanticAvailable={semanticAvailable && activeView !== 'albums'}
+                            semanticMode={activeView === 'albums' ? 'off' : semanticMode}
                             semanticStatus={semanticSearchStatus}
                             onToggleSemantic={handleToggleSemantic}
                         />
                     </div>
                 )}
-                
+
                 {/* Sort Order — was in the sidebar; lives here so it stays
                     visible even when the sidebar is collapsed. Rendered only
-                    when App wires the handlers (kept optional for tests), and
-                    not in Albums, which has its own album-local sort. */}
-                {activeView && activeView !== 'albums' && onSortOrderChange && (
+                    when App wires the handlers (kept optional for tests).
+                    Albums follows this control too: it sorts the album cards
+                    and the open album's photos. */}
+                {activeView && onSortOrderChange && (
                     <div className="flex items-center gap-1.5 h-full shrink-0" style={{ WebkitAppRegion: 'no-drag' } as any}>
                         <label
                             htmlFor="topbar-sort"
@@ -222,7 +225,11 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                         >
                             <select
                                 id="topbar-sort"
-                                value={sortOrder}
+                                value={
+                                    activeView === 'albums' && sortOrder === 'relevance'
+                                        ? 'date-desc'
+                                        : sortOrder
+                                }
                                 onChange={(e) => onSortOrderChange(e.target.value)}
                                 disabled={sortDisabled}
                                 className={`h-8 appearance-none bg-gray-800/50 text-gray-200 text-sm border border-gray-700/50 rounded-full pl-3 pr-8 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/30 transition-all duration-300 ${
@@ -231,7 +238,7 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                                         : 'cursor-pointer hover:bg-gray-800/70'
                                 }`}
                             >
-                                {semanticActive && <option value="relevance">Relevance</option>}
+                                {semanticActive && activeView !== 'albums' && <option value="relevance">Relevance</option>}
                                 <option value="date-desc">Newest First</option>
                                 <option value="date-asc">Oldest First</option>
                                 <option value="asc">A-Z</option>

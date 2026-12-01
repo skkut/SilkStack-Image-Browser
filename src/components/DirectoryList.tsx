@@ -37,6 +37,12 @@ interface DirectoryListProps {
   excludedFolders?: Set<string>;
   onManageFolders?: () => void;
   isCollapsed?: boolean;
+  /**
+   * True while the Albums tab is active: folder rows stay visible but cannot
+   * change the library's folder filter. Management actions (refresh, emoji,
+   * exclude, remove) stay available.
+   */
+  selectionDisabled?: boolean;
 }
 
 interface SubfolderNode {
@@ -80,6 +86,7 @@ export default function DirectoryList({
   excludedFolders,
   onManageFolders,
   isCollapsed = false,
+  selectionDisabled = false,
 }: DirectoryListProps) {
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [subfolderCache, setSubfolderCache] = useState<
@@ -247,13 +254,14 @@ export default function DirectoryList({
   const handleFolderClick = useCallback(
     (path: string, event: React.MouseEvent) => {
       event.stopPropagation();
+      if (selectionDisabled) return;
       if (!onToggleFolderSelection) {
         console.log("[DirectoryList] onToggleFolderSelection is missing!");
         return;
       }
       onToggleFolderSelection(path, event.ctrlKey);
     },
-    [onToggleFolderSelection, isCollapsed],
+    [onToggleFolderSelection, isCollapsed, selectionDisabled],
   );
 
   const handleContextMenu = useCallback(
@@ -547,19 +555,22 @@ export default function DirectoryList({
         return (
           <li key={childKey} className="py-1">
             <div
-              className={`flex items-center cursor-pointer rounded px-2 py-1 transition-colors group relative ${
+              className={`flex items-center rounded px-2 py-1 transition-colors group relative ${
                 isSelected
                   ? "bg-blue-600/30 hover:bg-blue-600/40"
                   : dropTarget === child.path
                     ? "bg-blue-500/40"
                     : "hover:bg-gray-700/50"
-              }`}
+              } ${selectionDisabled ? "cursor-not-allowed" : "cursor-pointer"}`}
               onClick={(e) => handleFolderClick(child.path, e)}
               onContextMenu={(e) => handleContextMenu(e, child.path)}
+              aria-disabled={selectionDisabled || undefined}
               title={
-                rootDirectory.isConnected === false
-                  ? "Parent directory disconnected"
-                  : ""
+                selectionDisabled
+                  ? "Folder filters are disabled in Albums"
+                  : rootDirectory.isConnected === false
+                    ? "Parent directory disconnected"
+                    : ""
               }
               style={{ opacity: rootDirectory.isConnected === false ? 0.5 : 1 }}
               onDragOver={(e) => handleDragOver(e, child.path)}
@@ -591,7 +602,7 @@ export default function DirectoryList({
                 <Folder className="w-3 h-3 mr-2 text-gray-400" />
 
               )}
-              <span className="text-sm text-gray-300 truncate flex-1">
+              <span className={`text-sm truncate flex-1 ${selectionDisabled ? "text-gray-500" : "text-gray-300"}`}>
                 {child.name}
               </span>
 
@@ -852,13 +863,20 @@ export default function DirectoryList({
                     onDragLeave={handleDragLeave}
                     onDrop={(e) => handleDrop(e, path, rootDir.id)}
                     className={`p-2 rounded-xl transition-all duration-300 ${
-                      isSelected
-                        ? "bg-blue-500/20 shadow-[0_0_20px_rgba(59,130,246,0.25)] text-blue-400 ring-1 ring-blue-500/40"
-                        : dropTarget === path
-                          ? "bg-blue-500/40"
-                          : "bg-gray-800/40 hover:bg-gray-800/60 text-gray-400 ring-1 ring-white/5 hover:ring-white/20 hover:shadow-lg hover:shadow-black/20"
+                      selectionDisabled
+                        ? "cursor-not-allowed opacity-60"
+                        : isSelected
+                          ? "bg-blue-500/20 shadow-[0_0_20px_rgba(59,130,246,0.25)] text-blue-400 ring-1 ring-blue-500/40"
+                          : dropTarget === path
+                            ? "bg-blue-500/40"
+                            : "bg-gray-800/40 hover:bg-gray-800/60 text-gray-400 ring-1 ring-white/5 hover:ring-white/20 hover:shadow-lg hover:shadow-black/20"
                     }`}
-                    title={`${dir.name}${path !== dir.path ? ` > ${path.split(/[/\\]/).pop()}` : ""}`}
+                    aria-disabled={selectionDisabled || undefined}
+                    title={
+                      selectionDisabled
+                        ? "Folder filters are disabled in Albums"
+                        : `${dir.name}${path !== dir.path ? ` > ${path.split(/[/\\]/).pop()}` : ""}`
+                    }
                   >
                     {pref?.emoji ? (
                       <span className="w-5 h-5 flex items-center justify-center text-2xl transition-transform duration-300 group-hover:scale-110">
@@ -945,8 +963,17 @@ export default function DirectoryList({
                 e.stopPropagation();
                 onClearFolderSelection();
               }}
-              className="p-1 rounded-full text-gray-500 hover:text-red-400 hover:bg-gray-700/50 transition-colors"
-              title="Clear folder selection"
+              disabled={selectionDisabled}
+              className={`p-1 rounded-full transition-colors ${
+                selectionDisabled
+                  ? "text-gray-600 cursor-not-allowed opacity-50"
+                  : "text-gray-500 hover:text-red-400 hover:bg-gray-700/50"
+              }`}
+              title={
+                selectionDisabled
+                  ? "Folder filters are disabled in Albums"
+                  : "Clear folder selection"
+              }
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1037,11 +1064,18 @@ export default function DirectoryList({
                           onClick={(e) => handleFolderClick(dir.path, e)}
                           onContextMenu={(e) => handleContextMenu(e, dir.path)}
                           className={`ml-2 text-sm truncate text-left transition-colors flex-1 ${
-                            isRootSelected
-                              ? "text-white"
-                              : "text-gray-300 hover:text-gray-100"
+                            selectionDisabled
+                              ? "text-gray-500 cursor-not-allowed"
+                              : isRootSelected
+                                ? "text-white"
+                                : "text-gray-300 hover:text-gray-100"
                           }`}
-                          title={`Select folder: ${dir.path}`}
+                          title={
+                            selectionDisabled
+                              ? "Folder filters are disabled in Albums"
+                              : `Select folder: ${dir.path}`
+                          }
+                          aria-disabled={selectionDisabled || undefined}
                         >
                           {dir.name}
                         </button>

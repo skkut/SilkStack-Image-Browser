@@ -56,11 +56,12 @@ The AI features are the premium part of SilkStack. They are unlocked with a lice
 The **Albums** tab is for the collections search cannot make for you: the handful of favourites you keep coming back to, a themed category, or a clean, hand-picked batch of photos for LoRA training.
 
 - **Create an album, then add photos** from its own picker, or select images anywhere in the library and use **Add to Album** in the selection toolbar.
-- **View the album as one grid**, pick a sort order, and click any photo to open it in the viewer - previous/next stay inside the album.
+- **View the album as one grid.** The top bar's search narrows albums by name on the overview and photos by their metadata inside an album, and its sort control (A-Z, Z-A, newest/oldest, random) orders both lists. Click any photo to open it in the viewer — previous/next stay inside the album.
+- **The library filters stay out of Albums.** Folder, model, base-model, LoRA, scheduler, megapixel, tag/favourite and advanced filters are shown dimmed and non-interactive while Albums is open, because an album is a curated set rather than a filtered library view. They keep their state for when you return to the Library.
 - **In the viewer, the Tags section becomes Tags & Albums** (with Albums unlocked) - see every album the photo belongs to, add it from the **Add to album** menu, or remove it with one click, without leaving the viewer.
 - **Remove photos one at a time or in bulk**. Rename, re-describe and delete albums whenever you like.
 - **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
-- **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding, and their album entries show no thumbnail until the drive is back — the membership itself is never dropped.
+- **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding and are hidden from the album until the drive is back — the membership itself is never dropped.
 - Albums are stored **locally**, survive restarts, and follow in-app moves and renames. No model is loaded for this feature - it runs entirely on your machine.
 
 ### Semantic search - search by meaning

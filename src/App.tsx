@@ -1432,6 +1432,7 @@ export default function App() {
           <Sidebar
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={() => setSidebarCollapsed(!isSidebarCollapsed)}
+            filtersDisabled={activeView === 'albums'}
             availableModels={availableModels}
             availableBaseModels={availableBaseModels}
             availableLoras={availableLoras}

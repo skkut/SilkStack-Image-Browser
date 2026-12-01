@@ -7,6 +7,7 @@ import { useAiFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useContextMenu } from '../hooks/useContextMenu';
 import { compactOpenHint } from '../hooks/useImageSelection';
 import { safeLazy } from '../utils/safeLazy';
+import { matchImageSearch, parseSearchTerms } from '../utils/imageSearch';
 import ImageContextMenu from './ImageContextMenu';
 import Footer from './Footer';
 
@@ -63,6 +64,23 @@ const AlbumsViewWrapper: React.FC = () => {
   );
   const viewMode = useSettingsStore((state) => state.viewMode);
   const toggleViewMode = useSettingsStore((state) => state.toggleViewMode);
+
+  // The top-bar search/sort now apply to Albums too. Search uses the SAME
+  // predicate as the library (utils/imageSearch), so a query returns the same
+  // photos in both places. Filters stay off in Albums by design.
+  const searchQuery = useImageStore((state) => state.searchQuery);
+  const sortOrder = useImageStore((state) => state.sortOrder);
+  const randomSeed = useImageStore((state) => state.randomSeed);
+  const baseModelTableVersion = useImageStore(
+    (state) => state.baseModelTableVersion,
+  );
+  const searchMatcher = useMemo<((image: IndexedImage) => boolean) | null>(() => {
+    const terms = parseSearchTerms(searchQuery);
+    if (terms.length === 0) return null;
+    // Rebuilt when the base-model table changes: the resolved base model is
+    // part of the catalog search text.
+    return (image) => matchImageSearch(image, terms).matched;
+  }, [baseModelTableVersion, searchQuery]);
 
   const {
     contextMenu,
@@ -188,6 +206,10 @@ const AlbumsViewWrapper: React.FC = () => {
         footer={
           <Footer viewMode={viewMode} onViewModeChange={toggleViewMode} />
         }
+        searchQuery={searchQuery}
+        searchMatcher={searchMatcher}
+        sortOrder={sortOrder}
+        randomSeed={randomSeed}
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}
       />

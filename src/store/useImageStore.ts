@@ -39,6 +39,11 @@ import type { SemanticSearchCoordinator, SemanticIndexProgress } from '../servic
 import cacheManager from '../services/cacheManager';
 import { thumbnailManager } from '../services/thumbnailManager';
 import {
+    getRelativeImagePath,
+    matchImageSearch,
+    parseSearchTerms,
+} from '../utils/imageSearch';
+import {
     beginRelocation,
     endRelocation,
     rebaseRelocatedImage,
@@ -894,97 +899,6 @@ const joinPath = (base: string, relative: string) => {
         return normalizedRelative;
     }
     return `${normalizedBase}${separator}${normalizedRelative}`;
-};
-
-const getRelativeImagePath = (image: IndexedImage): string => {
-    if (!image?.id) return image?.name ?? '';
-    const [, relative = ''] = image.id.split('::');
-    return relative || image.name;
-};
-
-const buildCatalogSearchText = (image: IndexedImage): string => {
-    const relativePath = getRelativeImagePath(image).replace(/\\/g, '/').toLowerCase();
-    const name = (image.name || '').toLowerCase();
-    const directory = (image.directoryName || '').replace(/\\/g, '/').toLowerCase();
-    
-    const tags = (image.tags || []).join(' ').toLowerCase();
-    const autoTags = (image.autoTags || []).join(' ').toLowerCase();
-    const metadataTags = (image.metadataTags || []).join(' ').toLowerCase();
-    const models = (image.models || []).join(' ').toLowerCase();
-
-    // The resolved base model ("SDXL 1.0", "Pony", …) belongs in the catalog
-    // text, not the enriched text: it is available for every image the moment
-    // the table is loaded, regardless of whether enrichment ever ran. It goes
-    // in the same single pass, so it costs one memoized lookup per image —
-    // the checkpoint identity is cached, and there are only a few dozen
-    // distinct checkpoints in a library.
-    //
-    // Lowercased like every other segment: searchTerms are lowercased, and
-    // Civitai hands the value back in its display casing ("Flux.1 D"), which
-    // would otherwise make typing "flux" match nothing.
-    const baseModel = baseModelForImage(image).toLowerCase();
-
-    return [name, relativePath, directory, tags, autoTags, metadataTags, models, baseModel].filter(Boolean).join(' ');
-};
-
-const buildEnrichedSearchText = (image: IndexedImage): string => {
-    if (image.enrichmentState !== 'enriched') {
-        return '';
-    }
-
-    const segments: string[] = [];
-    if (image.metadataString) {
-        // metadataString is intentionally set to '' to save memory
-        // keeping this block in case older clients have it, but skipping segments.push to avoid bloat
-    }
-    if (image.prompt) {
-        segments.push(image.prompt.toLowerCase());
-    }
-    if (image.negativePrompt) {
-        segments.push(image.negativePrompt.toLowerCase());
-    }
-    if (image.models?.length) {
-        segments.push(image.models.filter(model => typeof model === 'string').map(model => model.toLowerCase()).join(' '));
-    }
-    if (image.loras?.length) {
-        const loraNames = image.loras.map(lora => {
-            if (typeof lora === 'string') {
-                return lora.toLowerCase();
-            } else if (lora && typeof lora === 'object' && lora.name) {
-                return lora.name.toLowerCase();
-            }
-            return '';
-        }).filter(Boolean);
-        if (loraNames.length > 0) {
-            segments.push(loraNames.join(' '));
-        }
-    }
-    if (image.scheduler) {
-        segments.push(image.scheduler.toLowerCase());
-    }
-    if (image.board) {
-        segments.push(image.board.toLowerCase());
-    }
-
-    return segments.join(' ');
-};
-
-/**
- * Hidden search-only vocabulary written by the auto-tag pass: synonyms and
- * main-subject categories. It is kept in its own blob rather than folded into
- * the catalog text because a hit that depends on these terms has to be
- * distinguishable — that is what the "AI tag" badge reports.
- *
- * The terms are still matched with the same per-blob AND rule the catalog
- * and enriched blobs use: every query term must occur in this text.
- * Synonym entries are phrases ("winter woods"), so joining with spaces keeps
- * both single-word and full-phrase queries working.
- */
-const buildSynonymSearchText = (image: IndexedImage): string => {
-    if (!image.synonymTags?.length) {
-        return '';
-    }
-    return image.synonymTags.join(' ').toLowerCase();
 };
 
 interface ImageState {
@@ -1974,39 +1888,19 @@ export const useImageStore = create<ImageState>((set, get) => {
             if (stackContextImageIds) {
                 out = out.filter(image => stackContextImageIds.has(image.id));
             } else if (searchQuery) {
-                const searchTerms = searchQuery
-                    .toLowerCase()
-                    .split(/\s+/)
-                    .filter(Boolean);
+                const searchTerms = parseSearchTerms(searchQuery);
 
                 if (searchTerms.length > 0) {
                     out = out.filter(image => {
-                        const catalogText = buildCatalogSearchText(image);
-                        const catalogMatch = searchTerms.every(term => catalogText.includes(term));
-                        if (catalogMatch) {
-                            return true;
+                        // Shared with the Albums tab (utils/imageSearch), so the
+                        // same query returns the same photos in both places.
+                        const match = matchImageSearch(image, searchTerms);
+                        if (match.viaSynonyms) {
+                            // A hit that only the hidden auto-tag vocabulary
+                            // explains is what the "AI tag" badge reports.
+                            aiTagHitIds.add(image.id);
                         }
-
-                        const enrichedText = buildEnrichedSearchText(image);
-                        if (enrichedText && searchTerms.every(term => enrichedText.includes(term))) {
-                            return true;
-                        }
-
-                        // Third text source: the hidden synonyms/categories the
-                        // auto-tag pass wrote. They are search-only (never shown
-                        // as chips), so the keyword filter is the one place they
-                        // are allowed to pull an image into the results — and a
-                        // result that got here by this branch is exactly what
-                        // the "AI tag" badge reports.
-                        const synonymText = buildSynonymSearchText(image);
-                        if (!synonymText) {
-                            return false;
-                        }
-                        if (!searchTerms.every(term => synonymText.includes(term))) {
-                            return false;
-                        }
-                        aiTagHitIds.add(image.id);
-                        return true;
+                        return match.matched;
                     });
                 }
             }

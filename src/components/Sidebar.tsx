@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import SearchBar from './SearchBar';
 import AdvancedFilters from './AdvancedFilters';
 import MegapixelFilter from './MegapixelFilter';
@@ -34,7 +34,47 @@ interface SidebarProps {
   scanSubfolders: boolean;
   excludedFolders: Set<string>;
   onManageFolders: () => void;
+  /**
+   * True while the Albums tab is active. Albums deliberately ignores the
+   * library filters, so every filter control is made inert instead of
+   * silently changing a view that does not react to it. Folder management
+   * (add/remove/exclude/refresh) stays available.
+   */
+  filtersDisabled?: boolean;
 }
+
+/**
+ * A present-but-inert filter region for the Albums tab.
+ *
+ * `inert` (rather than only pointer-events) also takes the subtree out of the
+ * tab order and the accessibility tree — a keyboard user must not be able to
+ * change filter state that the current tab ignores. Opacity is the visual
+ * half of the same message. The attribute is set imperatively because React
+ * 18's typings predate `inert`.
+ */
+const InertRegion: React.FC<{
+  disabled: boolean;
+  children: React.ReactNode;
+}> = ({ disabled, children }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (disabled) node.setAttribute('inert', '');
+    else node.removeAttribute('inert');
+  }, [disabled]);
+
+  return (
+    <div
+      ref={ref}
+      data-filters-inert={disabled ? 'true' : undefined}
+      className={disabled ? 'opacity-50 transition-opacity' : 'transition-opacity'}
+    >
+      {children}
+    </div>
+  );
+};
 
 const Sidebar: React.FC<SidebarProps> = ({
   availableModels,
@@ -61,7 +101,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   isIndexing = false,
   scanSubfolders,
   excludedFolders,
-  onManageFolders
+  onManageFolders,
+  filtersDisabled = false,
 }) => {
 
   const [expandedSections, setExpandedSections] = useState({
@@ -196,6 +237,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               excludedFolders,
               onManageFolders,
               isCollapsed: true,
+              selectionDisabled: filtersDisabled,
             })
           ) : null}
         </div>
@@ -256,7 +298,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             isIndexing,
             scanSubfolders,
             excludedFolders,
-            onManageFolders
+            onManageFolders,
+            selectionDisabled: filtersDisabled,
           })
         ) : (
           children
@@ -264,17 +307,22 @@ const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Megapixels — directly below Folders. Image size is a primary way
             to slice a library, so it is not tucked inside Advanced Filters. */}
-        <MegapixelFilter
-          advancedFilters={advancedFilters}
-          onAdvancedFiltersChange={onAdvancedFiltersChange}
-        />
+        <InertRegion disabled={filtersDisabled}>
+          <MegapixelFilter
+            advancedFilters={advancedFilters}
+            onAdvancedFiltersChange={onAdvancedFiltersChange}
+          />
+        </InertRegion>
 
         {/* Tags and Favorites Section */}
-        <TagsAndFavorites />
+        <InertRegion disabled={filtersDisabled}>
+          <TagsAndFavorites />
+        </InertRegion>
 
         {/* Models Section */}
         {availableModels.length > 0 && (
-          <div className="border-b border-gray-700">
+          <InertRegion disabled={filtersDisabled}>
+            <div className="border-b border-gray-700">
             <button
               onClick={() => toggleSection('models')}
               className="w-full flex items-center justify-between p-4 hover:bg-gray-700/50 transition-colors"
@@ -343,14 +391,16 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+            </div>
+          </InertRegion>
         )}
 
         {/* Base Models Section — derived from the offline checkpoint table, so
             it appears once the lookup has answered (and only then: an empty
             section would offer nothing but its "Not resolved" row). */}
         {availableBaseModels.length > 0 && (
-          <div className="border-b border-gray-700">
+          <InertRegion disabled={filtersDisabled}>
+            <div className="border-b border-gray-700">
             <button
               onClick={() => toggleSection('baseModels')}
               className="w-full flex items-center justify-between p-4 hover:bg-gray-700/50 transition-colors"
@@ -434,12 +484,14 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+            </div>
+          </InertRegion>
         )}
 
         {/* LoRAs Section */}
         {availableLoras.length > 0 && (
-          <div className="border-b border-gray-700">
+          <InertRegion disabled={filtersDisabled}>
+            <div className="border-b border-gray-700">
             <button
               onClick={() => toggleSection('loras')}
               className="w-full flex items-center justify-between p-4 hover:bg-gray-700/50 transition-colors"
@@ -508,12 +560,14 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+            </div>
+          </InertRegion>
         )}
 
         {/* Schedulers Section */}
         {availableSchedulers.length > 0 && (
-          <div className="border-b border-gray-700">
+          <InertRegion disabled={filtersDisabled}>
+            <div className="border-b border-gray-700">
             <button
               onClick={() => toggleSection('schedulers')}
               className="w-full flex items-center justify-between p-4 hover:bg-gray-700/50 transition-colors"
@@ -582,17 +636,20 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+            </div>
+          </InertRegion>
         )}
 
         {/* Advanced Filters */}
-        <AdvancedFilters
-          advancedFilters={advancedFilters}
-          onAdvancedFiltersChange={onAdvancedFiltersChange}
-          onClearAdvancedFilters={onClearAdvancedFilters}
-          availableDimensions={availableDimensions}
-          availableAspectRatios={availableAspectRatios}
-        />
+        <InertRegion disabled={filtersDisabled}>
+          <AdvancedFilters
+            advancedFilters={advancedFilters}
+            onAdvancedFiltersChange={onAdvancedFiltersChange}
+            onClearAdvancedFilters={onClearAdvancedFilters}
+            availableDimensions={availableDimensions}
+            availableAspectRatios={availableAspectRatios}
+          />
+        </InertRegion>
       </div>
 
       {/* Clear All Filters */}
@@ -600,7 +657,13 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-4 border-t border-gray-700">
           <button
             onClick={onClearAllFilters}
-            className="w-full text-red-400 hover:text-gray-100 hover:bg-red-900/30 border border-red-900/30 hover:border-red-500/50 px-4 py-2 rounded-lg text-sm transition-all duration-200"
+            disabled={filtersDisabled}
+            title={filtersDisabled ? 'Filters are disabled in Albums' : undefined}
+            className={`w-full border px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
+              filtersDisabled
+                ? 'text-gray-500 border-gray-700/50 cursor-not-allowed opacity-50'
+                : 'text-red-400 hover:text-gray-100 hover:bg-red-900/30 border-red-900/30 hover:border-red-500/50'
+            }`}
           >
             Clear All Filters
           </button>

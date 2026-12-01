@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it, beforeEach, beforeAll } from 'vitest';
+import { describe, expect, it, beforeEach, beforeAll, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { matchImageSearch } from '../utils/imageSearch';
+import type { IndexedImage } from '../types';
 
 // Resolve the component through Vite's glob rather than a static import: an
 // open-source checkout without the private ai-intelligence directory gets an
@@ -60,6 +62,30 @@ const images = [
   { id: 'img-a', name: 'a.png', directoryId: 'C:/images' },
   { id: 'img-b', name: 'b.png', directoryId: 'C:/images' },
 ];
+
+/**
+ * The real shared matcher, so these tests exercise the same search rules the
+ * host wires into AlbumsView (catalog text, enriched text, synonyms).
+ */
+const searchMatcherFor = (query: string) => {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return (image: Record<string, unknown>) =>
+    matchImageSearch(image as unknown as IndexedImage, terms).matched;
+};
+
+/** Album-detail tile titles in document order (the overview is not mounted). */
+const tileTitles = (): Array<string | null> =>
+  screen
+    .getAllByTitle(/^[a-z]+\.png$/)
+    .map((node) => node.getAttribute('title'));
+
+/** Album card names in document order (the overview is mounted). */
+const albumCardNames = (): string[] =>
+  screen
+    .getAllByRole('button', { name: /^Open album / })
+    .map((node) =>
+      (node.getAttribute('aria-label') ?? '').replace('Open album ', ''),
+    );
 
 /** The header button is disabled until membership loads; the empty-state CTA
  *  is always live. Click whichever "Add photos" control is enabled. */
@@ -354,6 +380,231 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     );
     expect(await screen.findByTitle('offline.png')).toBeTruthy();
     expect(screen.getByText('2 photos')).toBeTruthy();
+  });
+
+  it('filters the album overview by album name and reports the match count', async () => {
+    await storage!.createAlbum('Favourites');
+    await storage!.createAlbum('Training set');
+
+    render(
+      React.createElement(AlbumsView!, {
+        images,
+        searchQuery: 'favour',
+        searchMatcher: searchMatcherFor('favour'),
+      }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Open album Favourites' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Open album Training set' }),
+    ).toBeNull();
+    expect(screen.getByText('1 of 2 albums')).toBeTruthy();
+  });
+
+  it('shows a no-match state when no album name matches the query', async () => {
+    await storage!.createAlbum('Favourites');
+
+    render(
+      React.createElement(AlbumsView!, {
+        images,
+        searchQuery: 'zzz',
+        searchMatcher: searchMatcherFor('zzz'),
+      }),
+    );
+
+    expect(await screen.findByText('No albums match')).toBeTruthy();
+  });
+
+  it('applies the top-bar sort to the album cards', async () => {
+    await storage!.createAlbum('Beta');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await storage!.createAlbum('Alpha');
+
+    const view = render(
+      React.createElement(AlbumsView!, { images, sortOrder: 'asc' }),
+    );
+    await screen.findByRole('button', { name: 'Open album Alpha' });
+    expect(albumCardNames()).toEqual(['Alpha', 'Beta']);
+
+    view.rerender(
+      React.createElement(AlbumsView!, { images, sortOrder: 'desc' }),
+    );
+    await waitFor(() => expect(albumCardNames()).toEqual(['Beta', 'Alpha']));
+
+    // Beta was created first; Alpha is the most recently updated album.
+    view.rerender(
+      React.createElement(AlbumsView!, { images, sortOrder: 'date-asc' }),
+    );
+    await waitFor(() => expect(albumCardNames()).toEqual(['Beta', 'Alpha']));
+
+    view.rerender(
+      React.createElement(AlbumsView!, { images, sortOrder: 'date-desc' }),
+    );
+    await waitFor(() => expect(albumCardNames()).toEqual(['Alpha', 'Beta']));
+  });
+
+  it('searches album photos with the shared matcher and reports matches/total', async () => {
+    const searchImages = [
+      { id: 'img-a', name: 'alpha.png', directoryId: 'C:/images', tags: ['match'] },
+      { id: 'img-b', name: 'beta.png', directoryId: 'C:/images', tags: ['skip'] },
+      { id: 'img-g', name: 'gamma.png', directoryId: 'C:/images', tags: ['match'] },
+    ];
+    const album = await storage!.createAlbum('Match set');
+    await storage!.addImagesToAlbum(album.id, searchImages);
+
+    render(
+      React.createElement(AlbumsView!, {
+        images: searchImages,
+        searchQuery: 'match',
+        searchMatcher: searchMatcherFor('match'),
+      }),
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Match set' }),
+    );
+
+    expect(await screen.findByTitle('alpha.png')).toBeTruthy();
+    expect(screen.getByTitle('gamma.png')).toBeTruthy();
+    expect(screen.queryByTitle('beta.png')).toBeNull();
+    // Two of the album's three photos match.
+    expect(screen.getByText('2/3 photos')).toBeTruthy();
+  });
+
+  it('shows a no-match state when the query misses every photo', async () => {
+    const album = await storage!.createAlbum('Zed set');
+    await storage!.addImagesToAlbum(album.id, images);
+
+    render(
+      React.createElement(AlbumsView!, {
+        images,
+        searchQuery: 'zed',
+        searchMatcher: searchMatcherFor('zed'),
+      }),
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Zed set' }),
+    );
+
+    expect(await screen.findByText('No photos match')).toBeTruthy();
+    expect(screen.getByText('0/2 photos')).toBeTruthy();
+  });
+
+  it('sorts album photos by file date, even when added in one batch', async () => {
+    // File dates are deliberately unrelated to the add order: one batch gives
+    // every row the same addedAt, which is what made Newest/Oldest look
+    // broken before the file date was used.
+    const sortedImages = [
+      { id: 'img-b', name: 'b.png', directoryId: 'C:/images', lastModified: 100 },
+      { id: 'img-c', name: 'c.png', directoryId: 'C:/images', lastModified: 300 },
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images', lastModified: 200 },
+    ];
+    const album = await storage!.createAlbum('Sorted');
+    await storage!.addImagesToAlbum(album.id, sortedImages);
+
+    const view = render(
+      React.createElement(AlbumsView!, { images: sortedImages, sortOrder: 'asc' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Open album Sorted' }));
+    await screen.findByTitle('a.png');
+    expect(tileTitles()).toEqual(['a.png', 'b.png', 'c.png']);
+
+    view.rerender(
+      React.createElement(AlbumsView!, { images: sortedImages, sortOrder: 'desc' }),
+    );
+    await waitFor(() => {
+      expect(tileTitles()).toEqual(['c.png', 'b.png', 'a.png']);
+    });
+
+    view.rerender(
+      React.createElement(AlbumsView!, {
+        images: sortedImages,
+        sortOrder: 'date-asc',
+      }),
+    );
+    await waitFor(() => {
+      expect(tileTitles()).toEqual(['b.png', 'a.png', 'c.png']);
+    });
+
+    view.rerender(
+      React.createElement(AlbumsView!, {
+        images: sortedImages,
+        sortOrder: 'date-desc',
+      }),
+    );
+    await waitFor(() => {
+      expect(tileTitles()).toEqual(['c.png', 'a.png', 'b.png']);
+    });
+  });
+
+  it('keeps a random album order stable for one seed', async () => {
+    const randomImages = [
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images' },
+      { id: 'img-b', name: 'b.png', directoryId: 'C:/images' },
+      { id: 'img-c', name: 'c.png', directoryId: 'C:/images' },
+    ];
+    const album = await storage!.createAlbum('Random set');
+    await storage!.addImagesToAlbum(album.id, randomImages);
+
+    const view = render(
+      React.createElement(AlbumsView!, {
+        images: randomImages,
+        sortOrder: 'random',
+        randomSeed: 7,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Random set' }),
+    );
+    await screen.findByTitle('a.png');
+
+    const firstOrder = tileTitles();
+    expect([...firstOrder].sort()).toEqual(['a.png', 'b.png', 'c.png']);
+
+    view.rerender(
+      React.createElement(AlbumsView!, {
+        images: randomImages,
+        sortOrder: 'random',
+        randomSeed: 7,
+      }),
+    );
+    await waitFor(() => {
+      expect(tileTitles()).toEqual(firstOrder);
+    });
+  });
+
+  it('keeps viewer navigation inside the searched results', async () => {
+    const searchImages = [
+      { id: 'img-a', name: 'alpha.png', directoryId: 'C:/images', tags: ['match'] },
+      { id: 'img-b', name: 'beta.png', directoryId: 'C:/images', tags: ['skip'] },
+      { id: 'img-g', name: 'gamma.png', directoryId: 'C:/images', tags: ['match'] },
+    ];
+    const album = await storage!.createAlbum('Match set');
+    await storage!.addImagesToAlbum(album.id, searchImages);
+
+    const onImageClick = vi.fn();
+    render(
+      React.createElement(AlbumsView!, {
+        images: searchImages,
+        searchQuery: 'match',
+        searchMatcher: searchMatcherFor('match'),
+        sortOrder: 'asc',
+        onImageClick,
+      }),
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Match set' }),
+    );
+    fireEvent.click(await screen.findByTitle('alpha.png'));
+
+    expect(onImageClick).toHaveBeenCalledTimes(1);
+    const sequence = onImageClick.mock.calls[0][2] as Array<{ id: string }>;
+    // beta is filtered out, so prev/next cannot leave the result set.
+    expect(sequence.map((entry) => entry.id)).toEqual(['img-a', 'img-g']);
   });
 });
 

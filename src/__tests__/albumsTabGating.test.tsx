@@ -87,12 +87,28 @@ describe('Albums tab gating', () => {
     expect(onChange).toHaveBeenCalledWith('albums');
   });
 
-  it('hides the library search and sort controls in Albums', () => {
+  it('keeps search and sort in Albums, without semantic ranking', () => {
     grantLicense();
 
-    render(<TopMenuBar {...baseProps} activeView="albums" onLibraryViewChange={vi.fn()} />);
+    render(
+      <TopMenuBar
+        {...baseProps}
+        activeView="albums"
+        semanticActive
+        onLibraryViewChange={vi.fn()}
+      />,
+    );
 
-    expect(screen.queryByPlaceholderText(/search/i)).toBeNull();
-    expect(screen.queryByLabelText('Sort:')).toBeNull();
+    // Search and sort apply to Albums: album names on the overview, photos
+    // inside an album.
+    expect(screen.getByPlaceholderText(/search/i)).toBeTruthy();
+    expect(screen.getByLabelText('Sort:')).toBeTruthy();
+
+    // Semantic ranking does not apply to Albums, so its toggle and the
+    // Relevance option stay out of the way even when semantic hits exist.
+    expect(screen.queryByTestId('semantic-toggle-button')).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Relevance' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Newest First' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Random' })).toBeTruthy();
   });
 });
