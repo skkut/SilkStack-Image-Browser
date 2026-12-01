@@ -741,10 +741,28 @@ interface ImageGridProps {
   /** Ids whose keyword match depended on hidden AI vocabulary — "AI tag" badge. */
   aiTagHitIds?: Set<string>;
   disableStacking?: boolean;
+  /**
+   * Overrides the Library's zoom bucket. The Albums tab has its own bucket,
+   * and its footer slider must resize this grid, not the library one.
+   */
+  imageSizeOverride?: number;
+  /**
+   * Scopes the persisted scroll position. Defaults to the selected-folders
+   * key used by the Library; Albums pass their own so opening an album does
+   * not inherit (or overwrite) the Library's scroll position.
+   */
+  scrollKeyOverride?: string;
+  /**
+   * Albums: no library focus ring and no global arrow-key navigation. The
+   * focus index lives in the shared store and must not be driven from a
+   * second, differently-ordered grid.
+   */
+  disableFocus?: boolean;
 }
 
-const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = React.memo(({ width, height, images, onImageClick, selectedImages, semanticHitIds, aiTagHitIds, disableStacking }) => {
-  const imageSize = useSettingsStore((state) => state.viewZoomLevels.library);
+const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = React.memo(({ width, height, images, onImageClick, selectedImages, semanticHitIds, aiTagHitIds, disableStacking, imageSizeOverride, scrollKeyOverride, disableFocus = false }) => {
+  const libraryImageSize = useSettingsStore((state) => state.viewZoomLevels.library);
+  const imageSize = imageSizeOverride ?? libraryImageSize;
   const sensitiveTags = useSettingsStore((state) => state.sensitiveTags);
   const blurSensitiveImages = useSettingsStore((state) => state.blurSensitiveImages);
   const enableSafeMode = useSettingsStore((state) => state.enableSafeMode);
@@ -755,7 +773,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
   // Scroll position state
   const selectedFolders = useImageStore((state) => state.selectedFolders);
   const setFolderScrollPosition = useImageStore((state) => state.setFolderScrollPosition);
-  const scrollKey = useMemo(() => Array.from(selectedFolders).sort().join(',') || 'ALL', [selectedFolders]);
+  const scrollKey = useMemo(() => scrollKeyOverride ?? (Array.from(selectedFolders).sort().join(',') || 'ALL'), [scrollKeyOverride, selectedFolders]);
   const scrollStateRef = useRef({ key: scrollKey, top: 0 });
 
   // --- Stacking Logic (Must be top-level) ---
@@ -825,7 +843,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
   // Layout logic
   const itemsToRender: (IndexedImage | ImageStack)[] = (stackingEnabled && !disableStacking) ? stackedItems : images;
-  const focusedItemId = itemsToRender[focusedImageIndex] ? (isImageStack(itemsToRender[focusedImageIndex]) ? (itemsToRender[focusedImageIndex] as ImageStack).coverImage.id : (itemsToRender[focusedImageIndex] as IndexedImage).id) : null;
+  const focusedItemId = disableFocus || !itemsToRender[focusedImageIndex] ? null : (isImageStack(itemsToRender[focusedImageIndex]) ? (itemsToRender[focusedImageIndex] as ImageStack).coverImage.id : (itemsToRender[focusedImageIndex] as IndexedImage).id);
 
   // Shift+click ranges are measured in the displayed card order, which with
   // stacking on differs from filteredImages — see toDisplayOrder.
@@ -1196,6 +1214,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
   // Keyboard navigation
   useEffect(() => {
+    if (disableFocus) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const isInModal = document.querySelector('[role="dialog"]') !== null;
@@ -1362,7 +1381,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [focusedImageIndex, itemsToRender, setFocusedImageIndex, handleImageClick, rows]);
+  }, [disableFocus, focusedImageIndex, itemsToRender, setFocusedImageIndex, handleImageClick, rows]);
 
   // Add global mouseup listener to handle selection end even outside the grid
   useEffect(() => {

@@ -30,6 +30,13 @@ interface GridToolbarProps {
    * it.
    */
   onAddToAlbum?: () => void;
+  /**
+   * When false, the active-filter pills are hidden and active filters alone
+   * do not render the toolbar. Albums pass false: the sidebar filters are
+   * disabled there, so filter chips would describe a narrowing this view
+   * deliberately ignores.
+   */
+  showActiveFilters?: boolean;
 }
 
 const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
@@ -54,6 +61,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   isInStackView = false,
   onUnmergeSelected,
   onAddToAlbum,
+  showActiveFilters = true,
 }) => {
   const toggleFavorite = useImageStore((state) => state.toggleFavorite);
   const aiFeaturesEnabled = useAiFeaturesEnabled();
@@ -110,8 +118,9 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   // renders the pills. This gates the whole toolbar, so it has to know about
   // every filter kind (base models included) or the pills unmount with it.
   const hasActiveFilters = useHasActiveFilters();
+  const showFilterPills = showActiveFilters && hasActiveFilters;
 
-  if (selectedCount === 0 && !hasActiveFilters) {
+  if (selectedCount === 0 && !showFilterPills) {
     return null;
   }
 
@@ -205,14 +214,16 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
               )}
 
               {/* Divider between selection tools and filters if both exist */}
-              {hasActiveFilters && <div className="w-px h-6 bg-gray-600 mx-2 flex-shrink-0" />}
+              {showFilterPills && <div className="w-px h-6 bg-gray-600 mx-2 flex-shrink-0" />}
             </>
           )}
 
           {/* Active Filters */}
-          <div className="flex-1 min-w-0">
-             <ActiveFilters />
-          </div>
+          {showFilterPills && (
+            <div className="flex-1 min-w-0">
+               <ActiveFilters />
+            </div>
+          )}
       </div>
     </div>
   );

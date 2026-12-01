@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, beforeEach, beforeAll, vi } from 'vitest';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { matchImageSearch } from '../utils/imageSearch';
 import type { IndexedImage } from '../types';
@@ -99,6 +99,34 @@ async function clickAddPhotos(): Promise<void> {
   fireEvent.click(enabled!);
 }
 
+/**
+ * Mirrors the host: selection lives OUTSIDE the view (the Library's selection
+ * store). The package's tests need a controlled set so the header bulk action
+ * and the grid checkboxes behave exactly as they do in the app.
+ */
+const AlbumsStateful: React.FC<Record<string, unknown>> = (props) => {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const toggle = useCallback((image: { id: string }) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(image.id)) next.delete(image.id);
+      else next.add(image.id);
+      return next;
+    });
+  }, []);
+  const clear = useCallback(() => setSelected(new Set()), []);
+
+  return React.createElement(
+    AlbumsView as React.ComponentType<Record<string, unknown>>,
+    {
+      ...props,
+      selectedImageIds: selected,
+      onToggleImageSelection: toggle,
+      onClearImageSelection: clear,
+    },
+  );
+};
+
 describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
   beforeAll(async () => {
     const module = (await albumViewModules[ALBUM_VIEW_KEY]()) as {
@@ -115,7 +143,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
   });
 
   it('creates an album, adds photos, and removes a photo from it', async () => {
-    render(React.createElement(AlbumsView!, { images }));
+    render(React.createElement(AlbumsStateful, { images }));
 
     // Empty state → create the first album.
     await screen.findByText('No albums yet');
@@ -154,7 +182,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
   });
 
   it('returns to the overview and shows the album card with its count', async () => {
-    render(React.createElement(AlbumsView!, { images }));
+    render(React.createElement(AlbumsStateful, { images }));
 
     await screen.findByText('No albums yet');
     fireEvent.click(screen.getByRole('button', { name: /create your first album/i }));
@@ -193,7 +221,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
     const requested = new Set<string>();
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: many,
         imageSize: 330,
         onRequestThumbnail: (imageId: string) => requested.add(imageId),
@@ -217,7 +245,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
   it('renders a host-supplied footer below the content', async () => {
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images,
         footer: React.createElement(
           'div',
@@ -239,7 +267,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     const offline = new Set(['D:/offline']);
 
     const view = render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: offline,
       }),
@@ -262,7 +290,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
     // ...and appears live when the drive reconnects.
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: new Set<string>(),
       }),
@@ -278,7 +306,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     const offline = new Set(['D:/offline']);
 
     const view = render(
-      React.createElement(AlbumsView!, { images: allImages }),
+      React.createElement(AlbumsStateful, { images: allImages }),
     );
 
     await screen.findByText('No albums yet');
@@ -302,7 +330,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
     // Disconnect → the row is hidden entirely. No tile and no placeholder.
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: offline,
       }),
@@ -318,7 +346,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
     // Reconnect → the same membership renders again.
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: new Set<string>(),
       }),
@@ -336,7 +364,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     const offline = new Set(['D:/offline']);
 
     const view = render(
-      React.createElement(AlbumsView!, { images: allImages }),
+      React.createElement(AlbumsStateful, { images: allImages }),
     );
 
     await screen.findByText('No albums yet');
@@ -359,7 +387,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     expect(screen.getByTitle('offline.png')).toBeTruthy();
 
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: offline,
       }),
@@ -373,7 +401,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     expect(screen.queryByText('No available photos')).toBeNull();
 
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: allImages,
         unavailableDirectoryIds: new Set<string>(),
       }),
@@ -387,7 +415,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.createAlbum('Training set');
 
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images,
         searchQuery: 'favour',
         searchMatcher: searchMatcherFor('favour'),
@@ -407,7 +435,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.createAlbum('Favourites');
 
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images,
         searchQuery: 'zzz',
         searchMatcher: searchMatcherFor('zzz'),
@@ -423,24 +451,24 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.createAlbum('Alpha');
 
     const view = render(
-      React.createElement(AlbumsView!, { images, sortOrder: 'asc' }),
+      React.createElement(AlbumsStateful, { images, sortOrder: 'asc' }),
     );
     await screen.findByRole('button', { name: 'Open album Alpha' });
     expect(albumCardNames()).toEqual(['Alpha', 'Beta']);
 
     view.rerender(
-      React.createElement(AlbumsView!, { images, sortOrder: 'desc' }),
+      React.createElement(AlbumsStateful, { images, sortOrder: 'desc' }),
     );
     await waitFor(() => expect(albumCardNames()).toEqual(['Beta', 'Alpha']));
 
     // Beta was created first; Alpha is the most recently updated album.
     view.rerender(
-      React.createElement(AlbumsView!, { images, sortOrder: 'date-asc' }),
+      React.createElement(AlbumsStateful, { images, sortOrder: 'date-asc' }),
     );
     await waitFor(() => expect(albumCardNames()).toEqual(['Beta', 'Alpha']));
 
     view.rerender(
-      React.createElement(AlbumsView!, { images, sortOrder: 'date-desc' }),
+      React.createElement(AlbumsStateful, { images, sortOrder: 'date-desc' }),
     );
     await waitFor(() => expect(albumCardNames()).toEqual(['Alpha', 'Beta']));
   });
@@ -455,7 +483,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.addImagesToAlbum(album.id, searchImages);
 
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: searchImages,
         searchQuery: 'match',
         searchMatcher: searchMatcherFor('match'),
@@ -478,7 +506,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.addImagesToAlbum(album.id, images);
 
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images,
         searchQuery: 'zed',
         searchMatcher: searchMatcherFor('zed'),
@@ -506,21 +534,21 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.addImagesToAlbum(album.id, sortedImages);
 
     const view = render(
-      React.createElement(AlbumsView!, { images: sortedImages, sortOrder: 'asc' }),
+      React.createElement(AlbumsStateful, { images: sortedImages, sortOrder: 'asc' }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Open album Sorted' }));
     await screen.findByTitle('a.png');
     expect(tileTitles()).toEqual(['a.png', 'b.png', 'c.png']);
 
     view.rerender(
-      React.createElement(AlbumsView!, { images: sortedImages, sortOrder: 'desc' }),
+      React.createElement(AlbumsStateful, { images: sortedImages, sortOrder: 'desc' }),
     );
     await waitFor(() => {
       expect(tileTitles()).toEqual(['c.png', 'b.png', 'a.png']);
     });
 
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: sortedImages,
         sortOrder: 'date-asc',
       }),
@@ -530,7 +558,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     });
 
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: sortedImages,
         sortOrder: 'date-desc',
       }),
@@ -550,7 +578,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await storage!.addImagesToAlbum(album.id, randomImages);
 
     const view = render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: randomImages,
         sortOrder: 'random',
         randomSeed: 7,
@@ -565,7 +593,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     expect([...firstOrder].sort()).toEqual(['a.png', 'b.png', 'c.png']);
 
     view.rerender(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: randomImages,
         sortOrder: 'random',
         randomSeed: 7,
@@ -587,7 +615,7 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
 
     const onImageClick = vi.fn();
     render(
-      React.createElement(AlbumsView!, {
+      React.createElement(AlbumsStateful, {
         images: searchImages,
         searchQuery: 'match',
         searchMatcher: searchMatcherFor('match'),
@@ -605,6 +633,59 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     const sequence = onImageClick.mock.calls[0][2] as Array<{ id: string }>;
     // beta is filtered out, so prev/next cannot leave the result set.
     expect(sequence.map((entry) => entry.id)).toEqual(['img-a', 'img-g']);
+  });
+
+  it('hands the open album to the host grid in display order', async () => {
+    const hostImages = [
+      { id: 'img-b', name: 'b.png', directoryId: 'C:/images', lastModified: 100 },
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images', lastModified: 200 },
+    ];
+    const album = await storage!.createAlbum('Grid set');
+    await storage!.addImagesToAlbum(album.id, hostImages);
+    const hostClick = vi.fn();
+    const renderPhotoGrid = vi.fn((_spec: unknown) => (
+      <div data-testid="host-grid" />
+    ));
+
+    render(
+      React.createElement(AlbumsView!, {
+        images: hostImages,
+        sortOrder: 'asc',
+        onImageClick: hostClick,
+        renderPhotoGrid,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Grid set' }),
+    );
+    await screen.findByTestId('host-grid');
+
+    expect(renderPhotoGrid).toHaveBeenCalled();
+    const spec = renderPhotoGrid.mock.calls[
+      renderPhotoGrid.mock.calls.length - 1
+    ][0] as {
+      albumId: string;
+      images: Array<{ id: string; name?: string }>;
+      selectedImageIds: ReadonlySet<string>;
+      onImageClick: (
+        image: { id: string; name?: string },
+        event: React.MouseEvent,
+      ) => void;
+    };
+
+    expect(spec.albumId).toBe(album.id);
+    expect(spec.images.map((image) => image.name)).toEqual(['a.png', 'b.png']);
+    expect(spec.selectedImageIds).toBeInstanceOf(Set);
+
+    // The package-bound click resolves the album order for the host.
+    spec.onImageClick(spec.images[0], {} as React.MouseEvent);
+    expect(hostClick).toHaveBeenCalledTimes(1);
+    const [, , hostSequence] = hostClick.mock.calls[0] as [
+      unknown,
+      unknown,
+      Array<{ name?: string }>,
+    ];
+    expect(hostSequence.map((image) => image.name)).toEqual(['a.png', 'b.png']);
   });
 });
 

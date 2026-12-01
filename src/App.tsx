@@ -1538,7 +1538,9 @@ export default function App() {
                   {activeView === 'smart' ? (
                     aiFeaturesEnabled ? <Stacks /> : null
                   ) : activeView === 'albums' ? (
-                    aiFeaturesEnabled ? <AlbumsViewWrapper /> : null
+                    aiFeaturesEnabled ? (
+                      <AlbumsViewWrapper onToast={setSuccess} />
+                    ) : null
                   ) : activeView === 'model' ? (
                     <ModelView
                       onModelSelect={(modelName) => {

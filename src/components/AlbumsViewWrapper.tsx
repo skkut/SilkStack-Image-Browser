@@ -1,14 +1,17 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { IndexedImage } from '../types';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { thumbnailManager } from '../services/thumbnailManager';
 import { useAiFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useContextMenu } from '../hooks/useContextMenu';
-import { compactOpenHint } from '../hooks/useImageSelection';
+import { compactOpenHint, useImageSelection } from '../hooks/useImageSelection';
 import { safeLazy } from '../utils/safeLazy';
 import { matchImageSearch, parseSearchTerms } from '../utils/imageSearch';
 import ImageContextMenu from './ImageContextMenu';
+import ImageGrid from './ImageGrid';
+import GridToolbar from './GridToolbar';
+import AddToAlbumDialogWrapper from './AddToAlbumDialogWrapper';
 import Footer from './Footer';
 
 // Lazy-load the package's AlbumsView when AI features are available. The
@@ -30,6 +33,22 @@ function serializeImage(image: IndexedImage): Record<string, unknown> {
   return serializable;
 }
 
+/** The grid contract the package passes back for the open album. */
+interface AlbumPhotoGridSpec {
+  albumId: string;
+  images: Array<{ id: string } & Record<string, unknown>>;
+  selectedImageIds: ReadonlySet<string>;
+  onImageClick: (
+    image: { id: string } & Record<string, unknown>,
+    event: React.MouseEvent,
+  ) => void;
+}
+
+interface AlbumsViewWrapperProps {
+  /** Show a transient message in the app's success banner (album actions). */
+  onToast?: (message: string) => void;
+}
+
 /**
  * Bridges the app's Zustand stores to the module's AlbumsView.
  *
@@ -40,9 +59,11 @@ function serializeImage(image: IndexedImage): Record<string, unknown> {
  *  - thumbnail generation (the file handles live here),
  *  - the image viewer, wired with the album's own order as the navigation
  *    list so prev/next never leave the album,
+ *  - the Library's own ImageGrid and selection store, so the album view has
+ *    the same justified layout, multi-select, Shift ranges and footer actions,
  *  - the shared right-click menu.
  */
-const AlbumsViewWrapper: React.FC = () => {
+const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
   const aiFeaturesEnabled = useAiFeaturesEnabled();
   const images = useImageStore((state) => state.images);
   const directories = useImageStore((state) => state.directories);
@@ -53,6 +74,10 @@ const AlbumsViewWrapper: React.FC = () => {
   const setClusterNavigationContext = useImageStore(
     (state) => state.setClusterNavigationContext,
   );
+  const selectedImages = useImageStore((state) => state.selectedImages);
+  const mergeSelectedToStack = useImageStore((state) => state.mergeSelectedToStack);
+  const { handleDeleteSelectedImages, clearSelection } = useImageSelection();
+  const [isAddToAlbumOpen, setIsAddToAlbumOpen] = useState(false);
 
   const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
   const thumbnailsDisabled = useSettingsStore((state) => state.disableThumbnails);
@@ -121,7 +146,7 @@ const AlbumsViewWrapper: React.FC = () => {
   const handleImageClick = useCallback(
     (
       image: { id: string },
-      _event: React.MouseEvent,
+      event: React.MouseEvent,
       sequence: Array<{ id: string }>,
     ) => {
       const store = useImageStore.getState();
@@ -137,6 +162,20 @@ const AlbumsViewWrapper: React.FC = () => {
         0,
         navigationList.findIndex((candidate) => candidate.id === clicked.id),
       );
+
+      // Same gestures as the Library grid; the range is measured in the
+      // album's display order (the package supplies it), never the library's.
+      if (event.shiftKey && store.selectedImages.size > 0) {
+        store.selectImageRange(
+          clicked.id,
+          navigationList.map((candidate) => candidate.id),
+        );
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        store.toggleImageSelection(clicked.id);
+        return;
+      }
 
       // The modal (browser) and the viewer window's next/previous IPC both read
       // this context, so navigation stays inside the album.
@@ -187,6 +226,33 @@ const AlbumsViewWrapper: React.FC = () => {
     [showContextMenu],
   );
 
+  const handleToggleImageSelection = useCallback((image: { id: string }) => {
+    useImageStore.getState().toggleImageSelection(image.id);
+  }, []);
+
+  // Hand the package the SAME grid the Library uses: justified rows, the
+  // library selection store, drag-select, context menu and hover previews.
+  // `disableStacking` keeps every album photo as its own card, and the scroll
+  // override keeps album scroll positions out of the Library's per-folder key.
+  const renderPhotoGrid = useCallback(
+    (grid: AlbumPhotoGridSpec) => (
+      <ImageGrid
+        images={grid.images as unknown as IndexedImage[]}
+        onImageClick={
+          grid.onImageClick as unknown as React.ComponentProps<
+            typeof ImageGrid
+          >['onImageClick']
+        }
+        selectedImages={selectedImages}
+        imageSizeOverride={albumsImageSize}
+        scrollKeyOverride={`album:${grid.albumId}`}
+        disableStacking
+        disableFocus
+      />
+    ),
+    [albumsImageSize, selectedImages],
+  );
+
   if (!aiFeaturesEnabled || !AlbumsViewInner) {
     return null;
   }
@@ -204,8 +270,27 @@ const AlbumsViewWrapper: React.FC = () => {
         alwaysShowFilenames={alwaysShowFilenames}
         imageSize={albumsImageSize}
         footer={
-          <Footer viewMode={viewMode} onViewModeChange={toggleViewMode} />
+          <Footer viewMode={viewMode} onViewModeChange={toggleViewMode}>
+            {selectedImages.size > 0 && (
+              <GridToolbar
+                selectedImages={selectedImages}
+                images={images}
+                directories={directories}
+                onDeleteSelected={handleDeleteSelectedImages}
+                onClearSelection={clearSelection}
+                onMergeSelected={mergeSelectedToStack}
+                onAddToAlbum={
+                  aiFeaturesEnabled ? () => setIsAddToAlbumOpen(true) : undefined
+                }
+                showActiveFilters={false}
+              />
+            )}
+          </Footer>
         }
+        selectedImageIds={selectedImages}
+        onToggleImageSelection={handleToggleImageSelection}
+        onClearImageSelection={clearSelection}
+        renderPhotoGrid={renderPhotoGrid}
         searchQuery={searchQuery}
         searchMatcher={searchMatcher}
         sortOrder={sortOrder}
@@ -228,6 +313,19 @@ const AlbumsViewWrapper: React.FC = () => {
         onOpenStackInNewWindow={openStackInNewWindow}
         onSelectAllInStack={selectAllInStack}
       />
+
+      {isAddToAlbumOpen && aiFeaturesEnabled && (
+        <AddToAlbumDialogWrapper
+          images={images.filter((image) => selectedImages.has(image.id))}
+          onClose={() => setIsAddToAlbumOpen(false)}
+          onAdded={(albumName, addedCount) => {
+            setIsAddToAlbumOpen(false);
+            onToast?.(
+              `${addedCount} ${addedCount === 1 ? 'photo' : 'photos'} added to “${albumName}”.`,
+            );
+          }}
+        />
+      )}
     </>
   );
 };
