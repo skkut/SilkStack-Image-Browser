@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronDown, X, Calendar, Settings } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  FILTERS_PANEL_STORAGE_KEYS,
+  usePersistedExpansion,
+} from '../hooks/usePersistedExpansion';
 
 interface AdvancedFiltersProps {
   advancedFilters: any;
@@ -17,7 +21,12 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   availableDimensions,
   availableAspectRatios
 }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  // Collapsed by default (the common case does not need it), but once opened
+  // it stays open across a sidebar collapse and an app restart.
+  const [isExpanded, setIsExpanded] = usePersistedExpansion(
+    FILTERS_PANEL_STORAGE_KEYS.advancedFilters,
+    false,
+  );
   const [localFilters, setLocalFilters] = useState(advancedFilters || {});
 
   useEffect(() => {

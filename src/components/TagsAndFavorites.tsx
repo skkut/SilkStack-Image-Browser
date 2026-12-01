@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ChevronDown, X, Star, Tag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useImageStore } from '../store/useImageStore';
+import {
+  FILTERS_PANEL_STORAGE_KEYS,
+  usePersistedExpansion,
+} from '../hooks/usePersistedExpansion';
 
 const TagsAndFavorites: React.FC = () => {
   const {
@@ -14,7 +18,12 @@ const TagsAndFavorites: React.FC = () => {
     selectionFavoriteCount,
   } = useImageStore();
 
-  const [isExpanded, setIsExpanded] = useState(true);
+  // The sidebar rebuilds this subtree on collapse, so the panel remembers its
+  // own state in localStorage instead of reopening with every remount.
+  const [isExpanded, setIsExpanded] = usePersistedExpansion(
+    FILTERS_PANEL_STORAGE_KEYS.favoritesTags,
+    true,
+  );
   const [tagSearchQuery, setTagSearchQuery] = useState('');
 
   const favoriteCount = filteredImages.filter(img => img.isFavorite).length;

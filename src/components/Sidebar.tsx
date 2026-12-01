@@ -7,6 +7,10 @@ import TagsAndFavorites from './TagsAndFavorites';
 import { ChevronLeft, X, ChevronDown, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ALBUMS_FILTERS_DISABLED_HINT } from '../utils/albumsFilterHint';
+import {
+  FILTERS_PANEL_STORAGE_KEYS,
+  usePersistedExpansionMap,
+} from '../hooks/usePersistedExpansion';
 
 interface SidebarProps {
   availableModels: string[];
@@ -79,6 +83,16 @@ const InertRegion: React.FC<{
   );
 };
 
+/** The four metadata facets, closed until the user opens one. */
+type SidebarSection = 'models' | 'baseModels' | 'loras' | 'schedulers';
+
+const DEFAULT_EXPANDED_SECTIONS: Record<SidebarSection, boolean> = {
+  models: false,
+  baseModels: false,
+  loras: false,
+  schedulers: false,
+};
+
 const Sidebar: React.FC<SidebarProps> = ({
   availableModels,
   availableBaseModels,
@@ -108,18 +122,20 @@ const Sidebar: React.FC<SidebarProps> = ({
   filtersDisabled = false,
 }) => {
 
-  const [expandedSections, setExpandedSections] = useState({
-    models: false,
-    baseModels: false,
-    loras: false,
-    schedulers: false,
-  });
+  // Kept in localStorage, not just state: the sidebar's own flags survive a
+  // collapse (this component stays mounted) but not a restart, and every other
+  // filters-pane panel persists now — one panel reopening at its default is
+  // exactly the inconsistency this is here to remove.
+  const [expandedSections, setExpandedSections] = usePersistedExpansionMap(
+    FILTERS_PANEL_STORAGE_KEYS.sections,
+    DEFAULT_EXPANDED_SECTIONS,
+  );
 
-  const toggleSection = (section: keyof typeof expandedSections) => {
-    setExpandedSections(prev => ({
-      ...prev,
-      [section]: !prev[section]
-    }));
+  const toggleSection = (section: SidebarSection) => {
+    setExpandedSections({
+      ...expandedSections,
+      [section]: !expandedSections[section],
+    });
   };
 
   const handleModelToggle = (model: string, checked: boolean) => {

@@ -21,6 +21,10 @@ import {
   collectRelocationSources,
   type DraggedItemRef,
 } from "../services/imageRelocation";
+import {
+  FILTERS_PANEL_STORAGE_KEYS,
+  usePersistedExpansion,
+} from "../hooks/usePersistedExpansion";
 
 interface DirectoryListProps {
   directories: Directory[];
@@ -97,7 +101,13 @@ export default function DirectoryList({
   const [autoMarkedNodes, setAutoMarkedNodes] = useState<Set<string>>(
     new Set(),
   );
-  const [isExpanded, setIsExpanded] = useState(true);
+  // The whole subtree below the sidebar header is rebuilt when the sidebar is
+  // collapsed and expanded, so this panel's open/closed flag cannot live in
+  // `useState` — it would reopen every time. See usePersistedExpansion.
+  const [isExpanded, setIsExpanded] = usePersistedExpansion(
+    FILTERS_PANEL_STORAGE_KEYS.folders,
+    true,
+  );
   const [autoExpandedDirs, setAutoExpandedDirs] = useState<Set<string>>(
     new Set(),
   );
@@ -923,7 +933,7 @@ export default function DirectoryList({
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            setIsExpanded((prev) => !prev);
+            setIsExpanded(!isExpanded);
           }
         }}
         className="w-full flex items-center justify-between p-4 hover:bg-gray-700/50 transition-colors"
