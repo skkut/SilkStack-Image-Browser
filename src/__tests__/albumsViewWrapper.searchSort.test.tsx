@@ -85,7 +85,6 @@ describe('AlbumsViewWrapper search/sort wiring', () => {
     expect(typeof props.renderPhotoGrid).toBe('function');
     expect(props.selectedImageIds).toBeInstanceOf(Set);
     expect(typeof props.onToggleImageSelection).toBe('function');
-    expect(typeof props.onClearImageSelection).toBe('function');
   });
 
   it('builds the matcher from the library search rules', async () => {

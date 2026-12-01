@@ -21,6 +21,7 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import DirectoryList from '../components/DirectoryList';
 import { useImageStore } from '../store/useImageStore';
+import { ALBUMS_FILTERS_DISABLED_HINT } from '../utils/albumsFilterHint';
 import type { Directory } from '../types';
 
 const ROOT = 'C:\\Library';
@@ -70,9 +71,7 @@ describe('DirectoryList in Albums', () => {
   it('does not change the folder filter while selection is disabled', () => {
     const onToggle = renderList(true);
 
-    fireEvent.click(
-      screen.getByTitle('Folder filters are disabled in Albums'),
-    );
+    fireEvent.click(screen.getByTitle(ALBUMS_FILTERS_DISABLED_HINT));
 
     expect(onToggle).not.toHaveBeenCalled();
   });

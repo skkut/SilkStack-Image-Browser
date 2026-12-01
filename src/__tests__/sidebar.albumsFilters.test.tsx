@@ -20,6 +20,7 @@ vi.hoisted(() => {
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import Sidebar from '../components/Sidebar';
+import { ALBUMS_FILTERS_DISABLED_HINT } from '../utils/albumsFilterHint';
 
 let childProps: Record<string, unknown> | null = null;
 
@@ -74,10 +75,20 @@ describe('Sidebar filter disabling in Albums', () => {
 
     const modelsRegion = screen
       .getByText('Models')
-      .closest('[data-filters-inert="true"]');
+      .closest('[data-filters-inert="true"]') as HTMLElement | null;
     expect(modelsRegion).toBeTruthy();
-    expect(modelsRegion?.hasAttribute('inert')).toBe(true);
+    // The outer region stays hoverable so the shared tooltip can explain why
+    // the controls are inert; the inner wrapper carries `inert` itself.
+    expect(modelsRegion?.getAttribute('title')).toBe(
+      ALBUMS_FILTERS_DISABLED_HINT,
+    );
+    expect(modelsRegion?.querySelector('[inert]')).toBeTruthy();
     expect(modelsRegion?.className).toContain('opacity-50');
+
+    // The Filters heading explains the same rule.
+    expect(screen.getByText('Filters').getAttribute('title')).toBe(
+      ALBUMS_FILTERS_DISABLED_HINT,
+    );
 
     // The folder list is disabled through the same flag.
     expect(childProps?.selectionDisabled).toBe(true);

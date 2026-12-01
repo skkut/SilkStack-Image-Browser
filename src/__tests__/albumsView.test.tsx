@@ -114,7 +114,6 @@ const AlbumsStateful: React.FC<Record<string, unknown>> = (props) => {
       return next;
     });
   }, []);
-  const clear = useCallback(() => setSelected(new Set()), []);
 
   return React.createElement(
     AlbumsView as React.ComponentType<Record<string, unknown>>,
@@ -122,7 +121,6 @@ const AlbumsStateful: React.FC<Record<string, unknown>> = (props) => {
       ...props,
       selectedImageIds: selected,
       onToggleImageSelection: toggle,
-      onClearImageSelection: clear,
     },
   );
 };
@@ -168,11 +166,22 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     await screen.findByTitle('a.png');
     expect(await screen.findByText('2 photos added to the album.')).toBeTruthy();
 
-    // Select one photo and remove it from the album only. The header's bulk
-    // action and the card's hover X share an accessible name, so take the
-    // bulk control (first in DOM order).
+    // Select one photo and remove it from the album only. The selected COUNT
+    // now lives in the footer (not the package header), and the header action
+    // sits before Add photos without adding a row of its own.
     fireEvent.click(screen.getAllByRole('button', { name: 'Select photo' })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: /remove from album/i })[0]);
+    expect(screen.queryByText(/\d+ selected/)).toBeNull();
+
+    const removeSelected = screen.getByTitle(
+      'Remove the selected photos from this album (files stay on disk)',
+    );
+    const addPhotos = screen.getByRole('button', { name: /add photos/i });
+    expect(
+      removeSelected.compareDocumentPosition(addPhotos) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(removeSelected);
 
     await waitFor(() => {
       expect(screen.queryByTitle('a.png')).toBeNull();

@@ -289,7 +289,6 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         }
         selectedImageIds={selectedImages}
         onToggleImageSelection={handleToggleImageSelection}
-        onClearImageSelection={clearSelection}
         renderPhotoGrid={renderPhotoGrid}
         searchQuery={searchQuery}
         searchMatcher={searchMatcher}

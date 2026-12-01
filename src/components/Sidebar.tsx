@@ -6,6 +6,7 @@ import MegapixelFilter from './MegapixelFilter';
 import TagsAndFavorites from './TagsAndFavorites';
 import { ChevronLeft, X, ChevronDown, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ALBUMS_FILTERS_DISABLED_HINT } from '../utils/albumsFilterHint';
 
 interface SidebarProps {
   availableModels: string[];
@@ -66,12 +67,14 @@ const InertRegion: React.FC<{
   }, [disabled]);
 
   return (
+    // The outer div stays hoverable so the tooltip can explain WHY the region
+    // is inert; the inner div carries `inert` itself.
     <div
-      ref={ref}
       data-filters-inert={disabled ? 'true' : undefined}
+      title={disabled ? ALBUMS_FILTERS_DISABLED_HINT : undefined}
       className={disabled ? 'opacity-50 transition-opacity' : 'transition-opacity'}
     >
-      {children}
+      <div ref={ref}>{children}</div>
     </div>
   );
 };
@@ -278,7 +281,12 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="flex items-center justify-between px-4 pb-3 pt-1">
-            <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Filters</h2>
+            <h2
+              className="text-xs font-bold text-gray-400 uppercase tracking-wider"
+              title={filtersDisabled ? ALBUMS_FILTERS_DISABLED_HINT : undefined}
+            >
+              Filters
+            </h2>
             <button
             onClick={onToggleCollapse}
             className="text-gray-400 hover:text-gray-100 transition-all duration-200 hover:shadow-lg hover:shadow-purple-500/20 bg-gray-800/40 hover:bg-gray-700/60 rounded-lg p-1.5"
@@ -658,7 +666,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={onClearAllFilters}
             disabled={filtersDisabled}
-            title={filtersDisabled ? 'Filters are disabled in Albums' : undefined}
+            title={filtersDisabled ? ALBUMS_FILTERS_DISABLED_HINT : undefined}
             className={`w-full border px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
               filtersDisabled
                 ? 'text-gray-500 border-gray-700/50 cursor-not-allowed opacity-50'

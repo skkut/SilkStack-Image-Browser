@@ -14,6 +14,7 @@ import {
   Settings,
 } from "lucide-react";
 import { normalizePath } from "../utils/pathUtils";
+import { ALBUMS_FILTERS_DISABLED_HINT } from "../utils/albumsFilterHint";
 import { EMOJI_CATEGORIES } from "../utils/emojiData";
 import {
   buildRelocationMoves,
@@ -567,7 +568,7 @@ export default function DirectoryList({
               aria-disabled={selectionDisabled || undefined}
               title={
                 selectionDisabled
-                  ? "Folder filters are disabled in Albums"
+                  ? ALBUMS_FILTERS_DISABLED_HINT
                   : rootDirectory.isConnected === false
                     ? "Parent directory disconnected"
                     : ""
@@ -874,7 +875,7 @@ export default function DirectoryList({
                     aria-disabled={selectionDisabled || undefined}
                     title={
                       selectionDisabled
-                        ? "Folder filters are disabled in Albums"
+                        ? ALBUMS_FILTERS_DISABLED_HINT
                         : `${dir.name}${path !== dir.path ? ` > ${path.split(/[/\\]/).pop()}` : ""}`
                     }
                   >
@@ -971,7 +972,7 @@ export default function DirectoryList({
               }`}
               title={
                 selectionDisabled
-                  ? "Folder filters are disabled in Albums"
+                  ? ALBUMS_FILTERS_DISABLED_HINT
                   : "Clear folder selection"
               }
             >
@@ -1072,7 +1073,7 @@ export default function DirectoryList({
                           }`}
                           title={
                             selectionDisabled
-                              ? "Folder filters are disabled in Albums"
+                              ? ALBUMS_FILTERS_DISABLED_HINT
                               : `Select folder: ${dir.path}`
                           }
                           aria-disabled={selectionDisabled || undefined}
