@@ -67,9 +67,22 @@ const bindAllActions = () => {
     const key = scopeKeymap[action.id];
     if (!key) return; // No keybinding for this action
 
-    // Handle platform differences (Ctrl/Cmd)
-    const platformKey = key.replace('ctrl', 'cmd');
-    const keysToRegister = key.includes('cmd') ? key : `${key}, ${platformKey}`;
+    // Handle platform differences (Ctrl/Cmd).
+    //
+    // A ctrl-only binding gets its cmd twin (`ctrl+k` → `ctrl+k, cmd+k`).
+    // Anything else is registered verbatim: a default like `ctrl+k, cmd+k`
+    // already carries both, and a plain key (`delete`, `enter`, `esc`, `f1`,
+    // …) has no twin at all. Concatenating unconditionally used to produce
+    // `"delete, delete"`, and hotkeys-js splits on the comma with no dedupe —
+    // the callback was pushed onto the same key TWICE, firing the action twice
+    // per keypress. For Delete that started two concurrent delete runs over the
+    // same selection: the second trash call for a file the first was already
+    // removing failed with "Operation was aborted" and surfaced an error even
+    // though the file was gone.
+    const keysToRegister =
+      key.includes('ctrl') && !key.includes('cmd')
+        ? `${key}, ${key.replace('ctrl', 'cmd')}`
+        : key;
 
     hotkeys(keysToRegister, { scope: action.scope, keyup: false, keydown: true }, (event, handler) => {
       // If hotkeys are paused, don't execute any actions

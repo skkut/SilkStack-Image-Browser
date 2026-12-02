@@ -95,6 +95,19 @@ export function compactOpenHint(image: IndexedImage): CompactOpenHint {
     };
 }
 
+/**
+ * One delete run at a time, across every `useImageSelection` instance in this
+ * window. A held Delete key repeats keydown events while the first run is
+ * still awaiting the file operations; without this guard each repeat starts a
+ * second run over the same (not-yet-cleared) selection, and two concurrent
+ * trash calls for one file make the loser reject with "Operation was aborted"
+ * after the winner has already deleted it — an error for a file that is gone.
+ * The toolbar and the hotkey each hold their own callback, so the flag is
+ * module-level: whichever fires first wins and the rest are ignored until it
+ * finishes.
+ */
+let deleteInFlight = false;
+
 export function useImageSelection() {
     const {
         images,
@@ -199,40 +212,44 @@ export function useImageSelection() {
     }, [toggleImageSelection, clearImageSelection, setSelectedImage, selectSingleImage, selectImageRange, setFocusedImageIndex]);
 
     const handleDeleteSelectedImages = useCallback(async () => {
-        if (selectedImages.size === 0) return;
+        if (deleteInFlight || selectedImages.size === 0) return;
+        deleteInFlight = true;
+        try {
+            const confirmOnDelete = useSettingsStore.getState().confirmOnDelete;
+            if (confirmOnDelete) {
+                const confirmMessage = `Are you sure you want to delete ${selectedImages.size} image(s)?`;
+                if (!window.confirm(confirmMessage)) return;
+            }
 
-        const confirmOnDelete = useSettingsStore.getState().confirmOnDelete;
-        if (confirmOnDelete) {
-            const confirmMessage = `Are you sure you want to delete ${selectedImages.size} image(s)?`;
-            if (!window.confirm(confirmMessage)) return;
-        }
-
-        const imagesToDelete = Array.from(selectedImages);
-        const deletedImages: IndexedImage[] = [];
-        for (const imageId of imagesToDelete) {
-            const image = images.find(img => img.id === imageId);
-            if (image) {
-                try {
-                    const result = await FileOperations.deleteFile(image);
-                    if (result.success) {
-                        removeImage(imageId);
-                        deletedImages.push(image);
-                    } else {
-                        setError(`Failed to delete ${image.name}: ${result.error}`);
+            const imagesToDelete = Array.from(selectedImages);
+            const deletedImages: IndexedImage[] = [];
+            for (const imageId of imagesToDelete) {
+                const image = images.find(img => img.id === imageId);
+                if (image) {
+                    try {
+                        const result = await FileOperations.deleteFile(image);
+                        if (result.success) {
+                            removeImage(imageId);
+                            deletedImages.push(image);
+                        } else {
+                            setError(`Failed to delete ${image.name}: ${result.error}`);
+                        }
+                    } catch (err) {
+                        setError(`Error deleting ${image.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
                     }
-                } catch (err) {
-                    setError(`Error deleting ${image.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
                 }
             }
+
+            // The files are gone and the store no longer holds them; drop the
+            // caches derived from them on disk too. Grouped per directory and
+            // awaited once: the metadata cache is one record per folder, so a
+            // per-image prune would re-read the same chunks for every deletion.
+            await cacheManager.deleteImageCachesFor(deletedImages);
+
+            clearImageSelection();
+        } finally {
+            deleteInFlight = false;
         }
-
-        // The files are gone and the store no longer holds them; drop the
-        // caches derived from them on disk too. Grouped per directory and
-        // awaited once: the metadata cache is one record per folder, so a
-        // per-image prune would re-read the same chunks for every deletion.
-        await cacheManager.deleteImageCachesFor(deletedImages);
-
-        clearImageSelection();
     }, [selectedImages, images, removeImage, setError, clearImageSelection]);
 
     return { handleImageSelection, handleDeleteSelectedImages, clearSelection: clearImageSelection };

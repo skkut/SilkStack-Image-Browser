@@ -86,3 +86,70 @@ describe('global hotkey scope', () => {
     expect(focusSearch).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Regression guard for doubled plain-key bindings.
+ *
+ * bindAllActions used to always concatenate the key with its platform variant
+ * (`${key}, ${platformKey}`). For a key without ctrl, platformKey is the same
+ * string, so a plain key was registered as `"delete, delete"` and hotkeys-js
+ * pushed the callback onto the same key twice — the action ran twice per
+ * keypress. Delete is where it hurt: two concurrent delete runs raced over the
+ * same files, and the losing trash call failed with "Operation was aborted"
+ * after the winner had already removed the file.
+ */
+describe('plain (non-modifier) hotkeys bind once', () => {
+  const pressDelete = () => {
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Delete',
+        code: 'Delete',
+        keyCode: 46,
+        which: 46,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    useSettingsStore.setState({ keymap: getDefaultKeymap() });
+  });
+
+  afterEach(() => {
+    hotkeyManager.clearActions();
+  });
+
+  it('fires deleteSelected exactly once per Delete keydown', () => {
+    const deleteSelected = vi.fn();
+    hotkeyManager.registerAction('deleteSelected', deleteSelected);
+    hotkeyManager.bindAllActions();
+
+    pressDelete();
+
+    expect(deleteSelected).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a default that already carries both platforms single on Cmd', () => {
+    // focusSearch defaults to "ctrl+f, cmd+f": it must be registered verbatim,
+    // not expanded into a second cmd twin on top of the one it already has.
+    const focusSearch = vi.fn();
+    hotkeyManager.registerAction('focusSearch', focusSearch);
+    hotkeyManager.bindAllActions();
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'f',
+        code: 'KeyF',
+        keyCode: 70,
+        which: 70,
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect(focusSearch).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1364,6 +1364,28 @@ async function readOneMoov(filePath, maxBytes) {
 function setupFileOperationHandlers() {
   // `isPathAllowed` / `isInternalPath` / `isAllowedOrInternal` are defined at
   // module scope so the media protocol handler shares them.
+  //
+  // One shell trash operation per path at a time. Two callers can ask for the
+  // same file (a repeated keypress, the library and a stack window); Windows
+  // runs the second IFileOperation while the first is still deleting and
+  // rejects it with "Operation was aborted" even though the first removed the
+  // file. Sharing the first operation's promise removes the race instead of
+  // interpreting its error.
+  const trashInFlight = new Map();
+  /**
+   * True while the directory entry still exists. Only ENOENT/ENOTDIR mean
+   * "gone": any other stat failure (EPERM, a locked path) leaves the question
+   * unanswered, which counts as "still there" so a real failure is never
+   * reported as success.
+   */
+  const pathStillExists = (filePath) => {
+    try {
+      fsSync.lstatSync(filePath);
+      return true;
+    } catch (error) {
+      return !(error?.code === "ENOENT" || error?.code === "ENOTDIR");
+    }
+  };
   const normalizeNameKey = (name) => name.toLowerCase();
   const getUniqueName = (name, usedNames) => {
     const parsed = path.parse(name);
@@ -2996,24 +3018,44 @@ function setupFileOperationHandlers() {
 
   // Handle file deletion (move to trash)
   ipcMain.handle("trash-file", async (event, filePath) => {
-    try {
-      if (!isPathAllowed(filePath)) {
-        console.error(
-          "SECURITY VIOLATION: Attempted to trash file outside of allowed directories.",
-        );
-        return {
-          success: false,
-          error:
-            "Access denied: Cannot trash files outside of the allowed directories.",
-        };
-      }
+    const inFlight = trashInFlight.get(filePath);
+    if (inFlight) {
+      return inFlight;
+    }
 
-      console.log("Attempting to trash file:", filePath);
-      await shell.trashItem(filePath);
-      return { success: true };
-    } catch (error) {
-      console.error("Error trashing file:", error);
-      return { success: false, error: error.message };
+    const operation = (async () => {
+      try {
+        if (!isPathAllowed(filePath)) {
+          console.error(
+            "SECURITY VIOLATION: Attempted to trash file outside of allowed directories.",
+          );
+          return {
+            success: false,
+            error:
+              "Access denied: Cannot trash files outside of the allowed directories.",
+          };
+        }
+
+        console.log("Attempting to trash file:", filePath);
+        await shell.trashItem(filePath);
+        return { success: true };
+      } catch (error) {
+        // A rejected trashItem does not always mean the file survived: the
+        // Windows shell can report E_ABORT after the item was removed. The
+        // outcome is what the caller needs, so let the disk decide.
+        if (!pathStillExists(filePath)) {
+          return { success: true };
+        }
+        console.error("Error trashing file:", error);
+        return { success: false, error: error.message };
+      }
+    })();
+
+    trashInFlight.set(filePath, operation);
+    try {
+      return await operation;
+    } finally {
+      trashInFlight.delete(filePath);
     }
   });
 
