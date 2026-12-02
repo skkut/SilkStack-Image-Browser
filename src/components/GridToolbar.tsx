@@ -13,6 +13,7 @@ import { useAiFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useHasActiveFilters } from '../hooks/useHasActiveFilters';
 
 import ActiveFilters from './ActiveFilters';
+import CompareButton from './CompareButton';
 
 interface GridToolbarProps {
 
@@ -177,6 +178,16 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
                 >
                   <Images className="w-4 h-4" />
                 </button>
+              )}
+
+              {/* Compare — premium. The component self-gates on module,
+                  license and the module's two-images-same-shape rule, so it
+                  renders nothing until a pair is actually comparable. */}
+              {selectedCount === 2 && (
+                <CompareButton
+                  selectedImages={selectedImagesList}
+                  directories={directories}
+                />
               )}
 
               {/* Divider */}

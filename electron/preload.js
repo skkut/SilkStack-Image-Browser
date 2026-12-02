@@ -330,6 +330,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.removeListener('stack-window-closed', handler);
     };
   },
+
+  // Compare Window — two images overlaid with a hover-driven split
+  openCompareWindow: (data) => ipcRenderer.invoke('open-compare-window', data),
+  compareWindowReady: () => ipcRenderer.send('compare-window-ready'),
+  compareWindowClose: () => ipcRenderer.send('compare-window-close'),
+  setCompareWindowContentSize: (size) =>
+    ipcRenderer.send('set-compare-window-content-size', size),
+  onCompareWindowUpdate: (callback) => {
+    const handler = (event, ...args) => callback(...args);
+    ipcRenderer.on('compare-window-update', handler);
+    return () => {
+      ipcRenderer.removeListener('compare-window-update', handler);
+    };
+  },
 });
 
 // DEBUG: Log that preload script has loaded

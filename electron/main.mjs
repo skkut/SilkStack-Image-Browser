@@ -291,6 +291,228 @@ const lastStackData = new Map();
 // The group each stack window was opened for (windowId -> groupKey), so a live
 // refresh can only ever name the stack its window is showing.
 const stackWindowGroupKeys = new Map();
+// Popped-out image comparisons: windowId -> BrowserWindow. Several may be
+// open at once (different pairs), so this is a Map rather than a single
+// window. The payload is parked per window so one that reloads — or signals
+// ready after a slow load — is handed its pair instead of an empty surface.
+const compareWindows = new Map();
+const lastCompareData = new Map();
+
+// ── Compare-window compact geometry ──────────────────────────────────
+// The compare surface and the main process MUST agree on this rule: the
+// renderer computes the frame for the picture at the current zoom and sends
+// it over `set-compare-window-content-size`; the initial size below is the
+// same computation so the window never flashes at a wrong size.
+const COMPARE_PADDING_TOTAL = 32; // p-4 on both sides
+const COMPARE_CHROME_TOTAL = 64; // 32px drag bar + 32px footer
+const COMPARE_MIN_CONTENT_WIDTH = 272; // mirrors the viewer's compact floor
+const COMPARE_MIN_CONTENT_HEIGHT = 192;
+const COMPARE_MIN_IMAGE_WIDTH = COMPARE_MIN_CONTENT_WIDTH - COMPARE_PADDING_TOTAL;
+const COMPARE_MIN_IMAGE_HEIGHT =
+  COMPARE_MIN_CONTENT_HEIGHT - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL;
+
+/**
+ * Content size for a compare window showing `imageWidth` x `imageHeight` at
+ * `zoom`, on a work area of `availWidth` x `availHeight`.
+ *
+ * The image is pinned to a base size that is downscaled to fit the work area
+ * (never upscaled above 1:1, except to satisfy the window minimum) and then
+ * magnified by the zoom, capped per axis. This is the same model as the
+ * viewer's compact mode: the window grows with the zoom until the display
+ * runs out, after which that axis crops and the user pans.
+ */
+function computeCompareContentSize(
+  imageWidth,
+  imageHeight,
+  availWidth,
+  availHeight,
+  zoom = 1,
+) {
+  if (
+    !Number.isFinite(imageWidth) ||
+    imageWidth <= 0 ||
+    !Number.isFinite(imageHeight) ||
+    imageHeight <= 0 ||
+    !Number.isFinite(availWidth) ||
+    availWidth <= 0 ||
+    !Number.isFinite(availHeight) ||
+    availHeight <= 0
+  ) {
+    return null;
+  }
+
+  const maxImageWidth = Math.max(1, availWidth - COMPARE_PADDING_TOTAL);
+  const maxImageHeight = Math.max(
+    1,
+    availHeight - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL,
+  );
+  const fitScale = Math.min(1, maxImageWidth / imageWidth, maxImageHeight / imageHeight);
+  const minFillScale = Math.max(
+    COMPARE_MIN_IMAGE_WIDTH / imageWidth,
+    COMPARE_MIN_IMAGE_HEIGHT / imageHeight,
+  );
+  const scale = Math.min(
+    Math.max(fitScale, minFillScale),
+    maxImageWidth / imageWidth,
+    maxImageHeight / imageHeight,
+  );
+  const baseWidth = Math.max(1, Math.floor(imageWidth * scale));
+  const baseHeight = Math.max(1, Math.floor(imageHeight * scale));
+
+  const zoomFactor = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  const displayWidth = Math.min(
+    Math.max(1, Math.floor(baseWidth * zoomFactor)),
+    Math.floor(maxImageWidth),
+  );
+  const displayHeight = Math.min(
+    Math.max(1, Math.floor(baseHeight * zoomFactor)),
+    Math.floor(maxImageHeight),
+  );
+
+  return {
+    width: Math.round(
+      Math.min(
+        availWidth,
+        Math.max(COMPARE_MIN_CONTENT_WIDTH, displayWidth + COMPARE_PADDING_TOTAL),
+      ),
+    ),
+    height: Math.round(
+      Math.min(
+        availHeight,
+        Math.max(
+          COMPARE_MIN_CONTENT_HEIGHT,
+          displayHeight + COMPARE_PADDING_TOTAL + COMPARE_CHROME_TOTAL,
+        ),
+      ),
+    ),
+  };
+}
+
+/**
+ * Content size for the compact "maximise" gesture: the picture at the largest
+ * size that fits the display's work area, with the chrome added back.
+ *
+ * Unlike the open-time compact rule this MAY upscale a small picture — the
+ * gesture means "show this as large as this display allows", and a 512px file
+ * that stayed 512px would look exactly like the un-maximised window. Large
+ * files are downscaled as usual. The picture keeps its aspect ratio; the
+ * window is the picture plus its bars.
+ */
+function computeCompareFillContentSize(imageWidth, imageHeight, availWidth, availHeight) {
+  if (
+    !Number.isFinite(imageWidth) ||
+    imageWidth <= 0 ||
+    !Number.isFinite(imageHeight) ||
+    imageHeight <= 0 ||
+    !Number.isFinite(availWidth) ||
+    availWidth <= 0 ||
+    !Number.isFinite(availHeight) ||
+    availHeight <= 0
+  ) {
+    return null;
+  }
+
+  const maxImageWidth = Math.max(1, availWidth - COMPARE_PADDING_TOTAL);
+  const maxImageHeight = Math.max(
+    1,
+    availHeight - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL,
+  );
+  const scale = Math.min(maxImageWidth / imageWidth, maxImageHeight / imageHeight);
+  const displayWidth = Math.max(1, Math.floor(imageWidth * scale));
+  const displayHeight = Math.max(1, Math.floor(imageHeight * scale));
+
+  return {
+    width: Math.round(
+      Math.min(availWidth, displayWidth + COMPARE_PADDING_TOTAL),
+    ),
+    height: Math.round(
+      Math.min(
+        availHeight,
+        displayHeight + COMPARE_PADDING_TOTAL + COMPARE_CHROME_TOTAL,
+      ),
+    ),
+  };
+}
+
+/**
+ * Resize a compare window to `contentWidth` x `contentHeight`, growing or
+ * shrinking around its current centre and keeping it on its display.
+ *
+ * The size goes through `setContentSize`: `setBounds` makes the caller add the
+ * window frame, and on Windows at fractional scaling that frame is rounded
+ * again on every request — a 672px picture pane came back 675px, leaving a
+ * hairline gap the compare surface cannot hide. `setContentSize` is exact. The
+ * recentring is a second, position-only commit; the deltas are a few pixels,
+ * so there is no visible lurch (the viewer avoids this pair only because its
+ * frames change by hundreds of pixels per zoom step).
+ *
+ * `centerOnDisplay` centres the result in the display's work area instead of
+ * around the window's current centre; the compact maximise gesture uses it.
+ */
+function applyCompareContentSize(win, contentWidth, contentHeight, options = {}) {
+  if (!win || win.isDestroyed()) return;
+
+  // Compact mode owns the frame: if the user maximised the window, zooming
+  // brings it back down so it can grow with the picture, exactly as the
+  // viewer's compact mode does. (Skipping the resize while maximised was what
+  // left a full-screen window with a small picture in one corner.)
+  if (win.isMaximized()) {
+    win.unmaximize();
+  }
+
+  const width = Math.round(Number(contentWidth));
+  const height = Math.round(Number(contentHeight));
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+    return;
+  }
+
+  const bounds = win.getBounds();
+  const currentContent = win.getContentBounds();
+  const workArea = electron.screen.getDisplayMatching(bounds).workArea;
+  const targetWidth = Math.min(width, workArea.width);
+  const targetHeight = Math.min(height, workArea.height);
+  if (targetWidth === currentContent.width && targetHeight === currentContent.height) {
+    return;
+  }
+
+  const frameWidth = Math.max(0, bounds.width - currentContent.width);
+  const frameHeight = Math.max(0, bounds.height - currentContent.height);
+
+  let x;
+  let y;
+  if (options.centerOnDisplay) {
+    x = Math.round(workArea.x + (workArea.width - (targetWidth + frameWidth)) / 2);
+    y = Math.round(workArea.y + (workArea.height - (targetHeight + frameHeight)) / 2);
+  } else {
+    // Keep the window's centre fixed across the resize.
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+    x = Math.round(centerX - (targetWidth + frameWidth) / 2);
+    y = Math.round(centerY - (targetHeight + frameHeight) / 2);
+  }
+  const maxX = Math.max(
+    workArea.x,
+    workArea.x + workArea.width - (targetWidth + frameWidth),
+  );
+  const maxY = Math.max(
+    workArea.y,
+    workArea.y + workArea.height - (targetHeight + frameHeight),
+  );
+  x = Math.min(Math.max(x, workArea.x), maxX);
+  y = Math.min(Math.max(y, workArea.y), maxY);
+
+  // Move+size in one commit, then restore the CONTENT size exactly. On Windows
+  // a move re-applies the invisible frame (a 672px pane came back 675px), but
+  // setContentSize is exact and keeps the position this commit just set. The
+  // opposite order (size, then move) is what breaks the picture fit.
+  win.setBounds({
+    x,
+    y,
+    width: targetWidth + frameWidth,
+    height: targetHeight + frameHeight,
+  });
+  win.setContentSize(targetWidth, targetHeight);
+}
 let skippedVersions = new Set();
 
 // --- Image viewer "compact" (frame-the-image) mode ---
@@ -2094,6 +2316,330 @@ function setupFileOperationHandlers() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("stack-window-action", { ...action, windowId });
     }
+  });
+
+  // --- Compare Window IPC ---
+  // A pair of same-shaped images overlaid with a hover-driven split. The child
+  // renderer has an empty image store, so the pair arrives as resolved media
+  // URLs (and the indexer's `"WxH"` string, used to size the shared box before
+  // either image loads). Modelled on the stack window, minus the live refresh:
+  // the pair is fixed for the life of the window.
+  ipcMain.handle("open-compare-window", async (_event, data) => {
+    try {
+      const isSide = (side) =>
+        side &&
+        typeof side === "object" &&
+        typeof side.src === "string" &&
+        side.src.length > 0 &&
+        typeof side.name === "string";
+      if (!data || typeof data !== "object" || !isSide(data.left) || !isSide(data.right)) {
+        return { success: false, error: "Invalid compare payload" };
+      }
+
+      const isDark = nativeTheme.shouldUseDarkColors;
+      const settings = await readSettings();
+      const windowState = settings.compareWindowState || {};
+
+      const { screen } = electron;
+      // Remembered bounds are in DIP on one display; size against the display
+      // those coordinates belong to, not always the primary one.
+      const primaryDisplay = screen.getPrimaryDisplay();
+      const targetDisplay =
+        windowState.x !== undefined && windowState.y !== undefined
+          ? screen.getDisplayNearestPoint({
+              x: windowState.x,
+              y: windowState.y,
+            })
+          : primaryDisplay;
+      const { width: screenWidth, height: screenHeight } = targetDisplay.workAreaSize;
+
+      const defaultWidth = Math.round(screenWidth * 0.7);
+      const defaultHeight = Math.round(screenHeight * 0.7);
+
+      // The window is kept compact: it is sized to the picture at the current
+      // zoom (1x on open), not to the screen. The initial size uses the exact
+      // same rule the renderer sends after mount, so there is no resize flash.
+      const parseCompareDimensions = (side) => {
+        const match = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/i.exec(
+          typeof side?.dimensions === "string" ? side.dimensions : "",
+        );
+        if (!match) return null;
+        const width = Number(match[1]);
+        const height = Number(match[2]);
+        return width > 0 && height > 0 ? { width, height } : null;
+      };
+      const imageDimensions =
+        parseCompareDimensions(data.left) || parseCompareDimensions(data.right);
+      const compactSize = imageDimensions
+        ? computeCompareContentSize(
+            imageDimensions.width,
+            imageDimensions.height,
+            screenWidth,
+            screenHeight,
+            1,
+          )
+        : null;
+
+      // A remembered size is only the fallback for a payload without
+      // dimensions; when the picture's shape is known, the compact fit wins.
+      let contentWidth = compactSize?.width ?? windowState.width ?? defaultWidth;
+      let contentHeight = compactSize?.height ?? windowState.height ?? defaultHeight;
+      contentWidth = Math.round(
+        Math.min(Math.max(contentWidth, COMPARE_MIN_CONTENT_WIDTH), screenWidth),
+      );
+      contentHeight = Math.round(
+        Math.min(Math.max(contentHeight, COMPARE_MIN_CONTENT_HEIGHT), screenHeight),
+      );
+
+      // Cascade so a second comparison does not land exactly on the first.
+      const cascadeOffset = compareWindows.size * 30;
+      const baseX = windowState.x !== undefined ? windowState.x + cascadeOffset : undefined;
+      const baseY = windowState.y !== undefined ? windowState.y + cascadeOffset : undefined;
+
+      const compareWindow = new BrowserWindow({
+        x: baseX,
+        y: baseY,
+        width: contentWidth,
+        height: contentHeight,
+        minWidth: COMPARE_MIN_CONTENT_WIDTH,
+        minHeight: COMPARE_MIN_CONTENT_HEIGHT,
+        // Width/height (and the remembered state) describe the CONTENT area.
+        // With outer bounds, Windows adds its invisible resize border again on
+        // every recreate, so a remembered 880px window grew by a few pixels on
+        // each reopen. Content size is stable and is also what the user sees.
+        useContentSize: true,
+        backgroundColor: isDark ? '#0a0a0a' : '#ffffff',
+        icon: getIconPath(),
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          enableRemoteModule: false,
+          webSecurity: true,
+          preload: path.join(__dirname, "preload.js"),
+        },
+        titleBarStyle: "hidden",
+        titleBarOverlay: {
+          color: isDark ? '#1a1a1a' : '#f3f4f6',
+          symbolColor: isDark ? '#ffffff' : '#000000',
+          height: 32,
+        },
+        show: false,
+        autoHideMenuBar: true,
+        parent: null, // Independent window, not modal
+      });
+
+      // The constructor's content size is a pixel or two larger than requested
+      // on Windows at fractional display scaling, so applying the computed
+      // size through the explicit setter is what makes the compact fit exact
+      // and keeps reopen after reopen from creeping larger.
+      compareWindow.setContentSize(contentWidth, contentHeight);
+
+      // The frameless window's only OS-visible identity is the taskbar /
+      // alt-tab title. Name the pair right away; the document's own title
+      // would replace it once the page loads, so refuse that update.
+      const leftName = data.left.name.trim();
+      const rightName = data.right.name.trim();
+      compareWindow.setTitle(
+        leftName || rightName
+          ? `Compare: ${leftName || "Image"} vs ${rightName || "Image"}`
+          : "Compare",
+      );
+      compareWindow.on("page-title-updated", (e) => {
+        e.preventDefault();
+      });
+
+      const windowId = compareWindow.id;
+      compareWindows.set(windowId, compareWindow);
+      lastCompareData.set(windowId, data);
+
+      // Compact mode always wins over a previous session's maximised state:
+      // the window opens as the picture, not as a full screen with a small
+      // picture in one corner. A first-time window is centred; later ones
+      // come back where the user left them, and are centred instead if that
+      // position is no longer on any display.
+      if (baseX === undefined || baseY === undefined) {
+        compareWindow.center();
+      } else {
+        const isVisible = screen.getAllDisplays().some((display) => {
+          const b = display.bounds;
+          return (
+            baseX >= b.x &&
+            baseX < b.x + b.width &&
+            baseY >= b.y &&
+            baseY < b.y + b.height
+          );
+        });
+        if (!isVisible) compareWindow.center();
+      }
+
+      const queryString = `?compareWindow=true`;
+      if (isDev && !process.argv.includes("--dist")) {
+        compareWindow.loadURL(`http://localhost:5173${queryString}`);
+      } else {
+        compareWindow.loadFile(
+          path.join(__dirname, "..", "dist", "index.html"),
+          { search: queryString.substring(1) }
+        );
+      }
+
+      compareWindow.once("ready-to-show", () => {
+        compareWindow.show();
+      });
+
+      // Compact "maximise": the OS maximise gesture becomes the picture's
+      // largest fit on this display — the window keeps the picture's aspect
+      // ratio and the renderer scales the picture to fill the frame — instead
+      // of an OS-shaped full screen with a small picture in the middle.
+      //
+      // The restore and the fill must be ordered: `unmaximize()` is applied by
+      // the window manager asynchronously, and it restores the old normal
+      // bounds. Resizing before that restore lands makes the restore win (the
+      // window snapped straight back). Apply the fill from the `unmaximize`
+      // event, with a timer backstop for a missed event.
+      const applyCompactFill = () => {
+        if (compareWindow.isDestroyed() || !imageDimensions) return;
+
+        const display = electron.screen.getDisplayMatching(
+          compareWindow.getBounds(),
+        );
+        const fill = computeCompareFillContentSize(
+          imageDimensions.width,
+          imageDimensions.height,
+          display.workAreaSize.width,
+          display.workAreaSize.height,
+        );
+        if (fill) {
+          applyCompareContentSize(compareWindow, fill.width, fill.height, {
+            centerOnDisplay: true,
+          });
+        }
+      };
+
+      compareWindow.on("maximize", () => {
+        if (compareWindow.isDestroyed()) return;
+        compareWindow.unmaximize();
+
+        // The restore is applied by the window manager asynchronously and can
+        // land after any single resize we issue, snapping the frame back to its
+        // old bounds. Apply the fill a beat later and retry briefly; each call
+        // is a no-op once the requested size is already in place.
+        let attempts = 0;
+        const applyWhenSettled = () => {
+          if (compareWindow.isDestroyed()) return;
+          attempts += 1;
+          applyCompactFill();
+          if (attempts < 3) setTimeout(applyWhenSettled, 80);
+        };
+        setTimeout(applyWhenSettled, 80);
+      });
+
+      // A user can still maximise by hand; remember the last NORMAL content
+      // size so closing while maximised still saves a usable fallback. The
+      // position and size are only used for payloads without dimensions and
+      // for the next window's location — the compact fit always wins when the
+      // picture's shape is known.
+      let lastNormalContentBounds = compareWindow.getContentBounds();
+      const rememberNormalContent = () => {
+        if (compareWindow.isDestroyed()) return;
+        if (compareWindow.isMaximized() || compareWindow.isMinimized()) return;
+        lastNormalContentBounds = compareWindow.getContentBounds();
+      };
+      compareWindow.on("resize", rememberNormalContent);
+      compareWindow.on("move", rememberNormalContent);
+
+      compareWindow.on("close", () => {
+        if (!compareWindow || compareWindow.isDestroyed()) return;
+
+        // Read native properties before anything else: `close` does not wait
+        // for this handler, and querying a destroyed window throws. The write
+        // is synchronous for the same reason as the stack window's.
+        //
+        // The window is recreated with `useContentSize`, so the remembered
+        // width/height are CONTENT size. A maximised window saves its last
+        // normal content bounds instead of the maximised ones.
+        const content = compareWindow.isMaximized()
+          ? lastNormalContentBounds
+          : compareWindow.getContentBounds();
+
+        try {
+          const currentSettings = readSettingsSync();
+          currentSettings.compareWindowState = {
+            x: content.x,
+            y: content.y,
+            width: Math.max(1, content.width),
+            height: Math.max(1, content.height),
+          };
+          saveSettingsSync(currentSettings);
+        } catch (error) {
+          console.error("Error saving compare window state:", error);
+        }
+      });
+
+      compareWindow.on("closed", () => {
+        compareWindows.delete(windowId);
+        lastCompareData.delete(windowId);
+      });
+
+      const themeHandler = () => {
+        if (!compareWindow.isDestroyed()) {
+          const dark = nativeTheme.shouldUseDarkColors;
+          compareWindow.setBackgroundColor(dark ? "#0a0a0a" : "#ffffff");
+          compareWindow.webContents.send("theme-updated", {
+            shouldUseDarkColors: dark,
+          });
+        }
+      };
+      nativeTheme.on("updated", themeHandler);
+      compareWindow.on("closed", () => {
+        nativeTheme.removeListener("updated", themeHandler);
+      });
+
+      setupFullscreenHandlers(compareWindow);
+
+      return { success: true, windowId };
+    } catch (error) {
+      console.error("Error creating compare window:", error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // The compare window signals it is ready to receive its pair. The payload is
+  // kept rather than consumed so a window that reloads is handed the pair
+  // again instead of showing an empty surface.
+  ipcMain.on("compare-window-ready", (event) => {
+    const senderWebContentsId = event.sender.id;
+    const entry = [...compareWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    );
+    if (!entry) return;
+
+    const [windowId, compareWindow] = entry;
+    const latest = lastCompareData.get(windowId);
+    if (latest && !compareWindow.isDestroyed()) {
+      compareWindow.webContents.send("compare-window-update", latest);
+    }
+  });
+
+  // The compare window is requesting to close itself (Escape). The OS title
+  // bar's own close control closes the BrowserWindow directly.
+  ipcMain.on("compare-window-close", (event) => {
+    const senderWebContentsId = event.sender.id;
+    const entry = [...compareWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    );
+    if (entry) entry[1].close();
+  });
+
+  // The compare window asks for the frame its current zoom needs. The
+  // renderer owns the picture geometry and chrome constants; this only
+  // applies the size (recentring, clamping to the display, one commit).
+  ipcMain.on("set-compare-window-content-size", (event, size) => {
+    const senderWebContentsId = event.sender.id;
+    const entry = [...compareWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    );
+    if (!entry) return;
+    applyCompareContentSize(entry[1], size?.width, size?.height);
   });
 
   // --- Gumroad License Verification IPC ---

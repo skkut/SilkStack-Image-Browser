@@ -8,6 +8,7 @@ import { useImageStore } from './store/useImageStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import ImageModalWindow from './components/ImageModalWindow';
 import StackWindow from './components/StackWindow';
+import CompareWindowShell from './components/CompareWindowShell';
 import DevToolsShell from './components/DevToolsShell';
 
 // Each child window loads this same bundle with a query param selecting its
@@ -20,6 +21,10 @@ const isImageViewer = params.get('imageViewer') === 'true';
 // Popped-out similarity stack (?stackWindow=true), opened from the Stacks view,
 // the grid's stack badge, or the right-click menu.
 const isStackWindow = params.get('stackWindow') === 'true';
+
+// Popped-out image comparison (?compareWindow=true), opened by the selection
+// toolbar's Compare action.
+const isCompareWindow = params.get('compareWindow') === 'true';
 
 // Dev tools: opened via Ctrl+Y in the app (or ?devtools=<tool> directly);
 // the shell hosts every tester behind a tab switcher.
@@ -43,6 +48,7 @@ root.render(
     <ErrorBoundary>
       {isImageViewer ? <ImageModalWindow /> :
        isStackWindow ? <StackWindow /> :
+       isCompareWindow ? <CompareWindowShell /> :
        devtoolsParam ? <DevToolsShell initialTool={devtoolsParam} /> :
        <App />}
     </ErrorBoundary>

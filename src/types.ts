@@ -561,6 +561,47 @@ export interface ElectronAPI {
     callback: (data: { windowId: number; groupKey: string }) => void,
   ) => () => void;
   onStackWindowClosed: (callback: (data: { windowId: number }) => void) => () => void;
+
+  // Compare Window (exactly two same-shaped images overlaid with a hover split)
+  openCompareWindow: (
+    data: CompareWindowPayload,
+  ) => Promise<{ success: boolean; windowId?: number; error?: string }>;
+  compareWindowReady: () => void;
+  compareWindowClose: () => void;
+  /**
+   * Ask the main process to resize the compare window's content area. The
+   * renderer owns the picture geometry and the chrome constants, so it
+   * computes the compact (or zoomed) frame and the host applies it.
+   */
+  setCompareWindowContentSize: (size: { width: number; height: number }) => void;
+  onCompareWindowUpdate: (
+    callback: (data: CompareWindowPayload) => void,
+  ) => () => void;
+}
+
+/**
+ * One image in a compare window.
+ *
+ * The window is a separate renderer with an empty image store, so the image
+ * travels as an already-resolved `src` URL (`silkstack-media://`) rather than
+ * as an `IndexedImage` whose handle cannot cross IPC. `dimensions` is the
+ * indexer's `"WxH"` string: it lets the overlay size its common box before
+ * either image has loaded, so the two pictures land on exactly the same
+ * pixels from the first paint.
+ */
+export interface CompareWindowImagePayload {
+  /** Display name — the drag bar and the corner chips. */
+  name: string;
+  /** URL the child window can load the full-size image from. */
+  src: string;
+  /** `"WxH"`, when known. */
+  dimensions?: string;
+}
+
+/** The pair handed to a compare window. Left is the base image. */
+export interface CompareWindowPayload {
+  left: CompareWindowImagePayload;
+  right: CompareWindowImagePayload;
 }
 
 /**
