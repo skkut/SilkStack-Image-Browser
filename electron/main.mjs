@@ -310,16 +310,42 @@ const COMPARE_MIN_CONTENT_HEIGHT = 192;
 const COMPARE_MIN_IMAGE_WIDTH = COMPARE_MIN_CONTENT_WIDTH - COMPARE_PADDING_TOTAL;
 const COMPARE_MIN_IMAGE_HEIGHT =
   COMPARE_MIN_CONTENT_HEIGHT - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL;
+/** Gap between the two side-by-side panes (`gap-2` in the module surface). */
+const COMPARE_PANE_GAP = 8;
+
+/**
+ * The per-pane picture caps for a layout. Mirrors the compare surface: the
+ * overlay gets the whole viewport, side-by-side gives each pane half the width
+ * minus the gap.
+ */
+function comparePaneCaps(mode, availWidth, availHeight) {
+  return {
+    width:
+      mode === "side-by-side"
+        ? Math.max(
+            1,
+            Math.floor(
+              (availWidth - COMPARE_PADDING_TOTAL - COMPARE_PANE_GAP) / 2,
+            ),
+          )
+        : Math.max(1, availWidth - COMPARE_PADDING_TOTAL),
+    height: Math.max(
+      1,
+      availHeight - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL,
+    ),
+  };
+}
 
 /**
  * Content size for a compare window showing `imageWidth` x `imageHeight` at
  * `zoom`, on a work area of `availWidth` x `availHeight`.
  *
- * The image is pinned to a base size that is downscaled to fit the work area
+ * The image is pinned to a base size that is downscaled to fit its pane
  * (never upscaled above 1:1, except to satisfy the window minimum) and then
- * magnified by the zoom, capped per axis. This is the same model as the
- * viewer's compact mode: the window grows with the zoom until the display
- * runs out, after which that axis crops and the user pans.
+ * magnified by the zoom, capped per axis. Side-by-side lays two such panes
+ * beside each other with a fixed gap. This is the same model as the viewer's
+ * compact mode: the window grows with the zoom until the display runs out,
+ * after which that axis crops and the user pans.
  */
 function computeCompareContentSize(
   imageWidth,
@@ -327,6 +353,7 @@ function computeCompareContentSize(
   availWidth,
   availHeight,
   zoom = 1,
+  mode = "overlay",
 ) {
   if (
     !Number.isFinite(imageWidth) ||
@@ -341,20 +368,16 @@ function computeCompareContentSize(
     return null;
   }
 
-  const maxImageWidth = Math.max(1, availWidth - COMPARE_PADDING_TOTAL);
-  const maxImageHeight = Math.max(
-    1,
-    availHeight - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL,
-  );
-  const fitScale = Math.min(1, maxImageWidth / imageWidth, maxImageHeight / imageHeight);
+  const caps = comparePaneCaps(mode, availWidth, availHeight);
+  const fitScale = Math.min(1, caps.width / imageWidth, caps.height / imageHeight);
   const minFillScale = Math.max(
     COMPARE_MIN_IMAGE_WIDTH / imageWidth,
     COMPARE_MIN_IMAGE_HEIGHT / imageHeight,
   );
   const scale = Math.min(
     Math.max(fitScale, minFillScale),
-    maxImageWidth / imageWidth,
-    maxImageHeight / imageHeight,
+    caps.width / imageWidth,
+    caps.height / imageHeight,
   );
   const baseWidth = Math.max(1, Math.floor(imageWidth * scale));
   const baseHeight = Math.max(1, Math.floor(imageHeight * scale));
@@ -362,19 +385,20 @@ function computeCompareContentSize(
   const zoomFactor = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   const displayWidth = Math.min(
     Math.max(1, Math.floor(baseWidth * zoomFactor)),
-    Math.floor(maxImageWidth),
+    Math.floor(caps.width),
   );
   const displayHeight = Math.min(
     Math.max(1, Math.floor(baseHeight * zoomFactor)),
-    Math.floor(maxImageHeight),
+    Math.floor(caps.height),
   );
+  const contentWidth =
+    mode === "side-by-side"
+      ? displayWidth * 2 + COMPARE_PANE_GAP + COMPARE_PADDING_TOTAL
+      : displayWidth + COMPARE_PADDING_TOTAL;
 
   return {
     width: Math.round(
-      Math.min(
-        availWidth,
-        Math.max(COMPARE_MIN_CONTENT_WIDTH, displayWidth + COMPARE_PADDING_TOTAL),
-      ),
+      Math.min(availWidth, Math.max(COMPARE_MIN_CONTENT_WIDTH, contentWidth)),
     ),
     height: Math.round(
       Math.min(
@@ -396,9 +420,16 @@ function computeCompareContentSize(
  * gesture means "show this as large as this display allows", and a 512px file
  * that stayed 512px would look exactly like the un-maximised window. Large
  * files are downscaled as usual. The picture keeps its aspect ratio; the
- * window is the picture plus its bars.
+ * window is the picture plus its bars. Side-by-side fits two panes instead of
+ * one, so each is about half as wide.
  */
-function computeCompareFillContentSize(imageWidth, imageHeight, availWidth, availHeight) {
+function computeCompareFillContentSize(
+  imageWidth,
+  imageHeight,
+  availWidth,
+  availHeight,
+  mode = "overlay",
+) {
   if (
     !Number.isFinite(imageWidth) ||
     imageWidth <= 0 ||
@@ -412,19 +443,17 @@ function computeCompareFillContentSize(imageWidth, imageHeight, availWidth, avai
     return null;
   }
 
-  const maxImageWidth = Math.max(1, availWidth - COMPARE_PADDING_TOTAL);
-  const maxImageHeight = Math.max(
-    1,
-    availHeight - COMPARE_PADDING_TOTAL - COMPARE_CHROME_TOTAL,
-  );
-  const scale = Math.min(maxImageWidth / imageWidth, maxImageHeight / imageHeight);
+  const caps = comparePaneCaps(mode, availWidth, availHeight);
+  const scale = Math.min(caps.width / imageWidth, caps.height / imageHeight);
   const displayWidth = Math.max(1, Math.floor(imageWidth * scale));
   const displayHeight = Math.max(1, Math.floor(imageHeight * scale));
+  const contentWidth =
+    mode === "side-by-side"
+      ? displayWidth * 2 + COMPARE_PANE_GAP + COMPARE_PADDING_TOTAL
+      : displayWidth + COMPARE_PADDING_TOTAL;
 
   return {
-    width: Math.round(
-      Math.min(availWidth, displayWidth + COMPARE_PADDING_TOTAL),
-    ),
+    width: Math.round(Math.min(availWidth, contentWidth)),
     height: Math.round(
       Math.min(
         availHeight,
@@ -2370,6 +2399,12 @@ function setupFileOperationHandlers() {
       };
       const imageDimensions =
         parseCompareDimensions(data.left) || parseCompareDimensions(data.right);
+      // The last layout the user picked is persisted in the same settings file
+      // the renderer writes. It decides the initial frame and the maximise fill.
+      const compareMode =
+        settings.compareViewMode === "side-by-side"
+          ? "side-by-side"
+          : "overlay";
       const compactSize = imageDimensions
         ? computeCompareContentSize(
             imageDimensions.width,
@@ -2377,6 +2412,7 @@ function setupFileOperationHandlers() {
             screenWidth,
             screenHeight,
             1,
+            compareMode,
           )
         : null;
 
@@ -2502,11 +2538,16 @@ function setupFileOperationHandlers() {
         const display = electron.screen.getDisplayMatching(
           compareWindow.getBounds(),
         );
+        const mode =
+          readSettingsSync().compareViewMode === "side-by-side"
+            ? "side-by-side"
+            : "overlay";
         const fill = computeCompareFillContentSize(
           imageDimensions.width,
           imageDimensions.height,
           display.workAreaSize.width,
           display.workAreaSize.height,
+          mode,
         );
         if (fill) {
           applyCompareContentSize(compareWindow, fill.width, fill.height, {

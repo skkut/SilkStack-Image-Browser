@@ -32,7 +32,7 @@ const electronStorage: StateStorage = {
   },
 };
 
-import { Keymap, StackGroupByDimension } from '../types';
+import { Keymap, StackGroupByDimension, type CompareViewMode } from '../types';
 import type { LicenseState, LicenseStatus, LicenseProduct } from '../services/licenseService';
 import { getDefaultLicenseState } from '../services/licenseService';
 import { AI_DEVICE_PREFERENCES, type AiDevicePreference } from '../services/gpuPreference';
@@ -124,6 +124,9 @@ interface SettingsState {
    *  a grid card. Ships ON, but every preview reads the whole media file, so
    *  this is the switch that turns the behaviour off entirely. */
   autoplayVideoPreviews: boolean;
+  /** Compare-window layout last used: the overlay wipe or two synchronized
+   *  side-by-side panes. Persisted so the next comparison opens the same way. */
+  compareViewMode: CompareViewMode;
   /** Semantic search on/off — mirrored by the search bar's sparkles button
    *  (the only control); enabling it kicks the Δ-index build. Premium-gated:
    *  effective only with the master AI pref AND a valid license. */
@@ -153,6 +156,8 @@ interface SettingsState {
   setSortOrder: (order: 'asc' | 'desc' | 'date-asc' | 'date-desc' | 'random') => void;
   toggleScanSubfolders: () => void;
   setImageSize: (size: number) => void;
+  /** Remember the compare-window layout for the next window. */
+  setCompareViewMode: (mode: CompareViewMode) => void;
   setViewZoomLevel: (view: 'library' | 'smart' | 'model' | 'albums', size: number) => void;
 
   toggleViewMode: () => void;
@@ -245,6 +250,7 @@ export const useSettingsStore = create<SettingsState>()(
       stackGroupByDimensions: ['prompt'],
       stackHighlightPromptVariations: true,
       autoplayVideoPreviews: true,
+      compareViewMode: 'overlay',
 
       // Semantic search — premium, opt-in. Off until the user clicks the
       // search bar's sparkles (requires a valid license + the ai-intelligence
@@ -261,6 +267,9 @@ export const useSettingsStore = create<SettingsState>()(
       setSortOrder: (order) => set({ sortOrder: order }),
       toggleScanSubfolders: () => set((state) => ({ scanSubfolders: !state.scanSubfolders })),
       setImageSize: (size) => set({ imageSize: size }),
+      setCompareViewMode: (mode) => set({
+        compareViewMode: mode === 'side-by-side' ? 'side-by-side' : 'overlay',
+      }),
       setViewZoomLevel: (view, size) => set((state) => ({
         viewZoomLevels: {
           ...state.viewZoomLevels,
@@ -466,6 +475,12 @@ export const useSettingsStore = create<SettingsState>()(
         // reason: a user who turned hover previews off must stay off.
         if (state && typeof state.autoplayVideoPreviews !== 'boolean') {
           state.autoplayVideoPreviews = true;
+        }
+
+        // Shipped after users existed; the wipe is the established compare
+        // layout, and any unknown value from a hand-edited file is ignored.
+        if (state && state.compareViewMode !== 'side-by-side') {
+          state.compareViewMode = 'overlay';
         }
 
         if (state && typeof state.isSemanticSearchEnabled !== 'boolean') {

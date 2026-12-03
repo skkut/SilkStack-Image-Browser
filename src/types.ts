@@ -579,6 +579,9 @@ export interface ElectronAPI {
   ) => () => void;
 }
 
+/** The two compare-window layouts. Persisted as a user preference. */
+export type CompareViewMode = 'overlay' | 'side-by-side';
+
 /**
  * One image in a compare window.
  *

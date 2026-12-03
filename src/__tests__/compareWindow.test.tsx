@@ -15,6 +15,8 @@ interface CompareWindowProps {
   right: { name: string; src: string; dimensions?: string };
   onClose?: () => void;
   onRequestWindowSize?: (width: number, height: number) => void;
+  initialMode?: 'overlay' | 'side-by-side';
+  onModeChange?: (mode: 'overlay' | 'side-by-side') => void;
 }
 
 let CompareWindow: React.ComponentType<CompareWindowProps> | null = null;
@@ -112,31 +114,73 @@ describe.skipIf(!compareWindowModules[COMPARE_WINDOW_KEY])('CompareWindow', () =
     cleanup();
   });
 
-  function renderWindow(
-    onClose: () => void = () => {},
-    onRequestWindowSize?: (width: number, height: number) => void,
-  ) {
+  function renderComponent(props: {
+    onClose?: () => void;
+    onRequestWindowSize?: (width: number, height: number) => void;
+    initialMode?: 'overlay' | 'side-by-side';
+    onModeChange?: (mode: 'overlay' | 'side-by-side') => void;
+  }) {
     const Component = CompareWindow;
     if (!Component) {
       throw new Error('CompareWindow module is not available');
     }
-    const result = render(
+    return render(
       <Component
         left={{ name: 'left.png', src: 'media://left', dimensions: '1024x1024' }}
         right={{ name: 'right.png', src: 'media://right', dimensions: '1024x1024' }}
-        onClose={onClose}
-        onRequestWindowSize={onRequestWindowSize}
+        onClose={props.onClose ?? (() => {})}
+        onRequestWindowSize={props.onRequestWindowSize}
+        initialMode={props.initialMode}
+        onModeChange={props.onModeChange}
       />,
     );
+  }
+
+  function renderWindow(
+    onClose: () => void = () => {},
+    onRequestWindowSize?: (width: number, height: number) => void,
+    initialMode?: 'overlay' | 'side-by-side',
+    onModeChange?: (mode: 'overlay' | 'side-by-side') => void,
+  ) {
+    const result = renderComponent({
+      onClose,
+      onRequestWindowSize,
+      initialMode,
+      onModeChange,
+    });
     const slider = screen.getByRole('slider', {
       name: 'Comparison split position',
     });
-    const box = slider.firstElementChild as HTMLElement;
+    // The overlay's picture pane (stage's parent), not the padded container
+    // the slider now wraps it in.
+    const box = screen.getByAltText('left.png').parentElement
+      ?.parentElement as HTMLElement;
     // The 1024x1024 picture on a 1600x900 work area has an 804px base; the
     // pane measures the same after the 16px padding, which is what a compact
     // frame produces.
     box.getBoundingClientRect = () => rectFor(804, 804);
     return { ...result, slider, box };
+  }
+
+  /** The side-by-side surface has no split role; its panes carry the images. */
+  function renderSideBySide(
+    onRequestWindowSize?: (width: number, height: number) => void,
+    onModeChange?: (mode: 'overlay' | 'side-by-side') => void,
+  ) {
+    const result = renderComponent({
+      onRequestWindowSize,
+      initialMode: 'side-by-side',
+      onModeChange,
+    });
+    const view = screen.getByRole('group', { name: 'Side-by-side comparison' });
+    const leftPane = screen.getByAltText('left.png').parentElement
+      ?.parentElement as HTMLElement;
+    const rightPane = screen.getByAltText('right.png').parentElement
+      ?.parentElement as HTMLElement;
+    // The pane's measured rect drives zoom/pan, like the left pane does in
+    // the real window.
+    leftPane.getBoundingClientRect = () => rectFor(780, 780);
+    return { ...result, view, leftPane, rightPane };
   }
 
   function clipX(element: HTMLElement): number {
@@ -235,6 +279,77 @@ describe.skipIf(!compareWindowModules[COMPARE_WINDOW_KEY])('CompareWindow', () =
     fireEvent.pointerMove(slider, { pointerId: 2, clientX: 10, clientY: 10 });
     fireEvent.pointerUp(slider, { pointerId: 2 });
     expect(leftStage.style.transform).toBe('translate(0px, 0px) scale(1)');
+  });
+
+  it('opens in the persisted side-by-side mode with two equal panes', () => {
+    const onModeChange = vi.fn();
+    const { view, leftPane, rightPane } = renderSideBySide(undefined, onModeChange);
+
+    expect(screen.getByAltText('left.png')).toBeTruthy();
+    expect(screen.getByAltText('right.png')).toBeTruthy();
+    expect(view.getAttribute('role')).toBe('group');
+    expect(screen.queryByTitle('Drag to move the split')).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Side-by-side compare' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen
+        .getByRole('button', { name: 'Overlay compare' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+
+    expect(leftPane.style.width).toBe(rightPane.style.width);
+    expect(leftPane.style.height).toBe(rightPane.style.height);
+    // No mode change happens on mount; the initial mode is the host's choice.
+    expect(onModeChange).not.toHaveBeenCalled();
+  });
+
+  it('switches layouts from the footer and reports the choice', () => {
+    const onModeChange = vi.fn();
+    renderWindow(() => {}, undefined, 'overlay', onModeChange);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Side-by-side compare' }));
+    expect(onModeChange).toHaveBeenLastCalledWith('side-by-side');
+    expect(
+      screen.getByRole('group', { name: 'Side-by-side comparison' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('slider', { name: 'Comparison split position' }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Overlay compare' }));
+    expect(onModeChange).toHaveBeenLastCalledWith('overlay');
+    expect(
+      screen.getByRole('slider', { name: 'Comparison split position' }),
+    ).toBeTruthy();
+  });
+
+  it('zooms and pans both side-by-side panes with one transform', () => {
+    const { view } = renderSideBySide();
+    const leftStage = screen.getByAltText('left.png').parentElement as HTMLElement;
+    const rightStage = screen.getByAltText('right.png').parentElement as HTMLElement;
+
+    fireEvent.wheel(view, { deltaY: -120 });
+    expect(leftStage.style.transform).toContain('scale(1.25)');
+    expect(rightStage.style.transform).toBe(leftStage.style.transform);
+
+    fireEvent.pointerDown(view, { pointerId: 1, button: 0, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(view, { pointerId: 1, clientX: 180, clientY: 170 });
+    fireEvent.pointerUp(view, { pointerId: 1 });
+
+    expect(leftStage.style.transform).toContain('translate(-20px, -30px)');
+    expect(rightStage.style.transform).toBe(leftStage.style.transform);
+  });
+
+  it('requests the two-pane frame size in side-by-side mode', () => {
+    const request = vi.fn();
+    renderSideBySide(request);
+
+    // 1024x1024 on 1600x900: each pane is capped at 780px, so the content is
+    // 780*2 + gap 8 + padding 32 by 780 + padding 32 + chrome 64.
+    expect(request).toHaveBeenCalledWith(1600, 876);
   });
 
   it('nudges the split from the keyboard, with Shift for a larger step', () => {

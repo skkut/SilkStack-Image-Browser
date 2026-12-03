@@ -26,6 +26,10 @@ interface CompareWindowModuleProps {
   onClose?: () => void;
   /** The module asks for the frame its current zoom needs. */
   onRequestWindowSize?: (width: number, height: number) => void;
+  /** Last layout used, from the persisted settings. */
+  initialMode?: 'overlay' | 'side-by-side';
+  /** Persist the layout for the next compare window. */
+  onModeChange?: (mode: 'overlay' | 'side-by-side') => void;
 }
 
 // Compile-time guarded so an open-source build (no module directory) resolves
@@ -74,6 +78,8 @@ const CompareWindowShell: React.FC = () => {
   const [payload, setPayload] = useState<CompareWindowPayload | null>(null);
   const aiFeaturesEnabled = useAiFeaturesEnabled();
   const settingsHydrated = useSettingsHydrated();
+  const compareViewMode = useSettingsStore((state) => state.compareViewMode);
+  const setCompareViewMode = useSettingsStore((state) => state.setCompareViewMode);
 
   // Apply theme on mount (same pattern as the viewer and stack windows).
   useEffect(() => {
@@ -163,6 +169,8 @@ const CompareWindowShell: React.FC = () => {
       right={payload.right}
       onClose={handleClose}
       onRequestWindowSize={handleRequestWindowSize}
+      initialMode={compareViewMode}
+      onModeChange={setCompareViewMode}
     />
   );
 };
