@@ -45,6 +45,7 @@
 
 - **Folder Selection Storage (`services/folderSelectionStorage.ts`)** wraps IndexedDB access with graceful fallbacks. If IndexedDB is unavailable or corrupted the module disables persistence and relies on in-memory storage to avoid blocking the UI.
 - **Schema & Migrations** — all stores live in one database (`image-metahub-preferences`, currently v8) opened through `services/indexedDb.ts`. Migration instructions and version history: [`DATABASE-MIGRATION.md`](DATABASE-MIGRATION.md).
+- **Legacy identifiers are deliberate.** The IndexedDB database name (`image-metahub-preferences`), the `image-metahub-*` localStorage keys, the internal drag MIME type and the `IMH_*` environment variables still carry the project's historical name. They are compatibility contracts — renaming them would orphan existing tags, folders, settings, caches and release builds — so they are intentionally not migrated. New stores and features use the `silkstack-*` prefix (for example `silkstack-albums`).
 - **Cache Manager (`services/cacheManager.ts`)** writes indexed metadata and thumbnails to disk for Electron builds. Cache keys incorporate the directory path plus the recursive/flat flag to prevent stale cross-contamination when folder depth preferences change.
 - **Local Storage** is used for lightweight preferences (e.g., last known `scanSubfolders` value) to bootstrap Zustand state before IndexedDB hydration finishes.
 

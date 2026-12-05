@@ -1,6 +1,6 @@
 # Release Management Guide
 
-This guide explains how to create rich, well-organized GitHub releases for the Image MetaHub project.
+This guide explains how to create rich, well-organized GitHub releases for the SilkStack Image Browser project.
 
 ## Overview
 
@@ -81,7 +81,7 @@ The generated release notes include:
 
 ### Example Structure:
 ```
-# Image MetaHub v1.7.4
+# SilkStack Image Browser v1.7.4
 
 [Changelog content from CHANGELOG.md]
 

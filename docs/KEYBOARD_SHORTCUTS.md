@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-This document lists all keyboard shortcuts available in Image MetaHub.
+This document lists all keyboard shortcuts available in SilkStack Image Browser.
 
 ## Global Shortcuts
 

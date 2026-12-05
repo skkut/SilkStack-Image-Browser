@@ -1,4 +1,4 @@
-# @image-metahub/metadata-engine
+# @silkstack/metadata-engine
 
 Parse AI-generated image metadata from 15+ formats including ComfyUI, InvokeAI, Automatic1111, DALL-E, Adobe Firefly, and more.
 
@@ -8,7 +8,7 @@ Parse AI-generated image metadata from 15+ formats including ComfyUI, InvokeAI, 
 - 📦 **Minimal dependencies** - Only `exifr` for JPEG EXIF parsing
 - 🔍 **15+ AI generators supported** - ComfyUI, InvokeAI, A1111, Midjourney, DALL-E, and more
 - 💪 **Full TypeScript support** - Complete type definitions and type guards
-- 🧪 **Battle-tested** - Used in production by Image MetaHub desktop app
+- 🧪 **Battle-tested** - Used in production by SilkStack Image Browser
 - 📄 **JSONL export** - Batch processing with structured output
 - 🔧 **Works in Node.js 16+** - Modern JavaScript with ESM and CJS support
 
@@ -34,7 +34,7 @@ Parse AI-generated image metadata from 15+ formats including ComfyUI, InvokeAI, 
 ## Installation
 
 ```bash
-npm install @image-metahub/metadata-engine
+npm install @silkstack/metadata-engine
 ```
 
 ## Quick Start
@@ -42,7 +42,7 @@ npm install @image-metahub/metadata-engine
 ### Parse a Single Image
 
 ```typescript
-import { parseImageFile } from '@image-metahub/metadata-engine';
+import { parseImageFile } from '@silkstack/metadata-engine';
 
 const result = await parseImageFile('/path/to/image.png');
 
@@ -56,7 +56,7 @@ console.log(result.dimensions);           // { width: 1024, height: 768 }
 ### Batch Processing
 
 ```typescript
-import { parseFiles } from '@image-metahub/metadata-engine';
+import { parseFiles } from '@silkstack/metadata-engine';
 
 const files = [
   '/path/to/image1.png',
@@ -80,7 +80,7 @@ import {
   parseImageFile,
   isComfyUIMetadata,
   isInvokeAIMetadata
-} from '@image-metahub/metadata-engine';
+} from '@silkstack/metadata-engine';
 
 const result = await parseImageFile('/path/to/comfy.png');
 
@@ -94,7 +94,7 @@ if (result.rawMetadata && isComfyUIMetadata(result.rawMetadata)) {
 ### Advanced: Direct Parser Access
 
 ```typescript
-import { getMetadataParser } from '@image-metahub/metadata-engine';
+import { getMetadataParser } from '@silkstack/metadata-engine';
 
 const rawMetadata = { /* your metadata object */ };
 const parser = getMetadataParser(rawMetadata);
@@ -178,7 +178,7 @@ Current schema: `1.0.0`
 The schema version is included in every `MetadataEngineResult` and can be imported:
 
 ```typescript
-import { SCHEMA_VERSION } from '@image-metahub/metadata-engine';
+import { SCHEMA_VERSION } from '@silkstack/metadata-engine';
 console.log(SCHEMA_VERSION);  // "1.0.0"
 ```
 
@@ -226,7 +226,7 @@ https://github.com/skkut/silkstack/tree/main/packages/metadata-engine
 
 ## Related Projects
 
-- [Image MetaHub](https://github.com/skkut/silkstack) - Desktop app using this engine
+- [SilkStack Image Browser](https://github.com/skkut/silkstack) - Desktop app using this engine
 - Issues and contributions welcome!
 
 ## Examples
@@ -234,7 +234,7 @@ https://github.com/skkut/silkstack/tree/main/packages/metadata-engine
 ### Extract all LoRAs from a directory
 
 ```typescript
-import { parseFiles } from '@image-metahub/metadata-engine';
+import { parseFiles } from '@silkstack/metadata-engine';
 import { readdir } from 'fs/promises';
 import { join } from 'path';
 
@@ -256,7 +256,7 @@ console.log('Unique LoRAs found:', Array.from(allLoras));
 ### Generate JSONL index
 
 ```typescript
-import { parseFiles } from '@image-metahub/metadata-engine';
+import { parseFiles } from '@silkstack/metadata-engine';
 import { writeFile } from 'fs/promises';
 
 const files = [/* your file paths */];
@@ -272,7 +272,7 @@ await writeFile('index.jsonl', jsonl);
 ### Filter by generator
 
 ```typescript
-import { parseFiles, isComfyUIMetadata } from '@image-metahub/metadata-engine';
+import { parseFiles, isComfyUIMetadata } from '@silkstack/metadata-engine';
 
 const results = await parseFiles(files);
 
@@ -295,6 +295,6 @@ Contributions welcome! Please:
 
 ## Credits
 
-Built by the [Image MetaHub](https://github.com/skkut/silkstack) team.
+Built by the [SilkStack](https://github.com/skkut/silkstack) team.
 
 Special thanks to the AI image generation community for format documentation.

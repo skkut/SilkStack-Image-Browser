@@ -120,7 +120,7 @@ export const HotkeySettings = () => {
     const dataStr = JSON.stringify(keymap, null, 2);
     const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
 
-    const exportFileDefaultName = 'image-metahub-keymap.json';
+    const exportFileDefaultName = 'silkstack-keymap.json';
 
     const linkElement = document.createElement('a');
     linkElement.setAttribute('href', dataUri);

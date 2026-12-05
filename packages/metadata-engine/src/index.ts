@@ -1,5 +1,5 @@
 /**
- * @image-metahub/metadata-engine
+ * @silkstack/metadata-engine
  *
  * Parse AI-generated image metadata from 15+ formats including:
  * - ComfyUI

@@ -63,7 +63,7 @@ const releaseNotes = versionContent.join('\n').trim();
 const today = new Date().toISOString().split('T')[0];
 
 // Generate release title
-const releaseTitle = `Image MetaHub v${VERSION}`;
+const releaseTitle = `SilkStack Image Browser v${VERSION}`;
 
 // Generate rich release body
 const releaseBody = `# ${releaseTitle}
@@ -75,18 +75,18 @@ ${releaseNotes}
 Choose the appropriate installer for your operating system:
 
 ###  Windows
-- **Installer**: \`ImageMetaHub-Setup-${VERSION}.exe\`
+- **Installer**: \`SilkStack-Setup-${VERSION}.exe\`
 - **Format**: NSIS installer with desktop and start menu shortcuts
 - **Size**: ~85MB
 
 ###  macOS
-- **Intel Macs**: \`ImageMetaHub-${VERSION}.dmg\`
-- **Apple Silicon**: \`ImageMetaHub-${VERSION}-arm64.dmg\`
+- **Intel Macs**: \`SilkStack-${VERSION}.dmg\`
+- **Apple Silicon**: \`SilkStack-${VERSION}-arm64.dmg\`
 - **Format**: DMG packages with proper entitlements
 - **Requirements**: macOS 10.15+
 
 ###  Linux
-- **Universal**: \`ImageMetaHub-${VERSION}.AppImage\`
+- **Universal**: \`SilkStack-${VERSION}.AppImage\`
 - **Format**: Portable AppImage (no installation required)
 - **Dependencies**: None (fully self-contained)
 

@@ -349,7 +349,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     if (isOpen) {
       window.electronAPI?.getDefaultCachePath().then(result => {
         if (result?.success && result.path) {
-          // getDefaultCachePath returns the ImageMetaHubCache subfolder;
+          // getDefaultCachePath returns the SilkStackCache subfolder;
           // strip one level to show the actual userData directory
           const parts = result.path.replace(/[\\/]+$/, '').split(/[\\/]/);
           parts.pop();

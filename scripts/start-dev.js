@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Development startup script for Image MetaHub
+ * Development startup script for SilkStack Image Browser
  * Allows passing --dir argument to Electron while running Vite dev server
  * 
  * Usage:

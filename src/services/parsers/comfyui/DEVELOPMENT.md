@@ -685,7 +685,7 @@ To contribute improvements to the ComfyUI parser:
 
 **Version**: 0.10.6
 **Last Updated**: December 23, 2025
-**Maintainer**: Image MetaHub Development Team
+**Maintainer**: SilkStack Development Team
 **Status**: Production Ready ✅
 
 **Major Changes in v0.10.6**:

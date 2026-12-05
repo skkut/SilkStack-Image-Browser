@@ -7,7 +7,7 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 
 ![SilkStack Image Browser main UI](docs/screenshot-hero-grid.webp)
 
-> This repo is a fork of **"Image MetaHub v0.13.0"**.
+> This repo is a fork of the upstream **"Image MetaHub v0.13.0"**.
 
 ---
 
@@ -171,4 +171,4 @@ If you're interested in contributing (bugfixes, parser support, UX tweaks, etc.)
 
 SilkStack Image Browser is built by **Saravana (skkut)** using AI and Vibe Coding, feedback from the community is welcome.
 
-Special thanks to the original project [Image MetaHub](https://github.com/LuqP2/Image-MetaHub) for the base code.
+Special thanks to the upstream project [Image MetaHub](https://github.com/LuqP2/Image-MetaHub) for the base code.

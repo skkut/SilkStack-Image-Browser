@@ -1,5 +1,5 @@
 /**
- * Complete Cache Reset Utility for Image MetaHub
+ * Complete Cache Reset Utility for SilkStack Image Browser
  * Use this to clear ALL caches and data when testing new versions
  */
 

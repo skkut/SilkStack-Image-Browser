@@ -1,6 +1,6 @@
 # Image Utilities
 
-Este arquivo contém funções utilitárias para operações com imagens no Image MetaHub.
+Este arquivo contém funções utilitárias para operações com imagens no SilkStack Image Browser.
 
 ## Funções Disponíveis
 

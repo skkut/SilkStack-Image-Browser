@@ -1,6 +1,6 @@
 # Release Automation Guide
 
-Este guia explica como usar os scripts de automação para lançar novas versões do Image MetaHub.
+Este guia explica como usar os scripts de automação para lançar novas versões do SilkStack Image Browser.
 
 ## Scripts Disponíveis
 

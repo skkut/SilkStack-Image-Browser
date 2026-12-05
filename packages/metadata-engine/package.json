@@ -1,5 +1,5 @@
 {
-  "name": "@image-metahub/metadata-engine",
+  "name": "@silkstack/metadata-engine",
   "version": "1.0.0-beta.1",
   "description": "Parse AI-generated image metadata from 15+ formats including ComfyUI, InvokeAI, Automatic1111, DALL-E, and more",
   "main": "./dist/index.js",

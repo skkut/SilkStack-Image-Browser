@@ -20,7 +20,7 @@ npm run comfy:batch -- path/to/workflows/ --summary
 npm run comfy:batch -- path/to/workflows/ --recursive --out results.jsonl
 ```
 
-Both scripts are TypeScript and run via `tsx`. They import the graph-traversal engine from `@image-metahub/metadata-engine` — the same production parser used by the SilkStack desktop app.
+Both scripts are TypeScript and run via `tsx`. They import the graph-traversal engine from `@silkstack/metadata-engine` — the same production parser used by the SilkStack desktop app.
 
 ---
 

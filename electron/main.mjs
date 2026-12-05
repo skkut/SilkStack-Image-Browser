@@ -2775,7 +2775,7 @@ function setupFileOperationHandlers() {
   ipcMain.handle("get-default-cache-path", () => {
     try {
       // Define a specific subfolder for the cache
-      const cachePath = path.join(app.getPath("userData"), "ImageMetaHubCache");
+      const cachePath = path.join(app.getPath("userData"), "SilkStackCache");
       return { success: true, path: cachePath };
     } catch (error) {
       return { success: false, error: error.message };
