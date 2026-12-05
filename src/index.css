@@ -155,3 +155,109 @@ html, body {
 .scrollbar-adaptive::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--gray-500) / 0.5);
 }
+
+/* ── Settings → About ambient effect ─────────────────────────────────
+   Decorative only. Every layer draws from the theme tokens (accent /
+   gray) or fixed hues at low alpha, so it reads correctly on both the
+   dark and light card. Motion is transform/opacity only and is
+   switched off under prefers-reduced-motion. */
+.about-card {
+  isolation: isolate;
+}
+
+.about-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.about-aurora__blob {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  filter: blur(52px);
+  will-change: transform;
+}
+
+.about-aurora__blob--a {
+  width: 340px;
+  height: 340px;
+  bottom: -190px;
+  left: -90px;
+  background: radial-gradient(circle, rgb(var(--accent) / 0.28), transparent 68%);
+  animation: about-drift-a 26s ease-in-out infinite;
+}
+
+.about-aurora__blob--b {
+  width: 300px;
+  height: 300px;
+  right: -100px;
+  bottom: -160px;
+  background: radial-gradient(circle, rgb(139 92 246 / 0.24), transparent 68%);
+  animation: about-drift-b 32s ease-in-out infinite;
+}
+
+.about-aurora__blob--c {
+  width: 250px;
+  height: 250px;
+  top: 34%;
+  left: 46%;
+  background: radial-gradient(circle, rgb(244 114 182 / 0.16), transparent 70%);
+  animation: about-drift-c 38s ease-in-out infinite;
+}
+
+@keyframes about-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(64px, 30px, 0) scale(1.12); }
+}
+
+@keyframes about-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(-52px, -34px, 0) scale(0.94); }
+}
+
+@keyframes about-drift-c {
+  0%, 100% { transform: translate3d(-24px, 0, 0) scale(0.98); }
+  50% { transform: translate3d(34px, -26px, 0) scale(1.08); }
+}
+
+/* A slow light travelling around the card's edge. The conic gradient is
+   masked to a 1px ring; @property lets the angle itself animate. */
+@property --about-orbit {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.about-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--about-orbit),
+    transparent 0deg 235deg,
+    rgb(var(--accent) / 0.85) 295deg,
+    transparent 345deg 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: about-orbit 16s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes about-orbit {
+  to { --about-orbit: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-aurora__blob,
+  .about-card::before {
+    animation: none;
+  }
+}

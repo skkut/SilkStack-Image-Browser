@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { X, Save, RefreshCw, CheckCircle, Cpu, AlertCircle, Trash2, FolderOpen, Wrench, Palette, Keyboard, Eye, ExternalLink, Check, Info, Github, Globe, Smile, Tag, GripVertical, ShieldCheck, Boxes } from 'lucide-react';
+import { X, Save, RefreshCw, CheckCircle, Cpu, AlertCircle, Trash2, FolderOpen, Wrench, Palette, Keyboard, Eye, ExternalLink, Check, Info, Github, Globe, Smile, Tag, GripVertical, ShieldCheck, Boxes, HardDrive, Search, FileJson, Scale } from 'lucide-react';
 import { resetAllCaches } from '../utils/cacheReset';
 import { HotkeySettings } from './HotkeySettings';
 import { AiModelCacheSection } from './AiModelCacheSection';
 import { PromptCacheSection } from './PromptCacheSection';
 import { CheckpointMappingSection } from './CheckpointMappingSection';
+import AboutSilkCanvas from './AboutSilkCanvas';
 import { useImageStore } from '../store/useImageStore';
 import { isBaseModelLookupAvailable } from '../services/baseModelTable';
 import { Directory, type SettingsTab } from '../types';
@@ -1211,69 +1212,124 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
 
               {activeTab === 'about' && (
-                <div className="flex flex-col items-center justify-center min-h-full py-8 animate-in fade-in duration-300 pb-8">
-                  <div className="bg-gray-900/60 border border-gray-700/50 rounded-2xl p-10 max-w-sm w-full text-center space-y-5 shadow-2xl backdrop-blur-sm">
-                    <div className="mx-auto bg-gradient-to-br from-blue-500/20 to-purple-500/20 p-5 rounded-full w-28 h-28 flex items-center justify-center mb-8 shadow-inner border border-white/5">
-                      <img src="./logo1.png" alt="App Logo" className="w-16 h-16 object-contain drop-shadow-md" />
+                // Two layouts in one card. Tall windows get the full card
+                // (~475px, with three highlight tiles); short windows drop the
+                // tiles and tighten spacing so the tab never scrolls, even at
+                // the app's 800×600 minimum. The 80vh modal caps at 800px,
+                // leaving ~610px for the card when maximised.
+                <div className="flex min-h-full flex-col items-center justify-center py-2 [@media(max-height:859px)]:py-1 animate-in fade-in duration-300">
+                  <div className="about-card relative w-full max-w-xl overflow-hidden rounded-2xl border border-gray-700/60 bg-gray-900/70 shadow-xl backdrop-blur-sm [@media(max-height:859px)]:max-w-lg">
+                    {/* Ambient layers — all decorative, behind the content.
+                        The aurora sets the colour wash; the silk canvas draws
+                        animated threads that part around the pointer. */}
+                    <div aria-hidden="true" className="about-aurora">
+                      <span className="about-aurora__blob about-aurora__blob--a" />
+                      <span className="about-aurora__blob about-aurora__blob--b" />
+                      <span className="about-aurora__blob about-aurora__blob--c" />
                     </div>
-                    
-                    <div>
-                      <h3 className="text-2xl font-bold text-gray-50 tracking-tight">SilkStack<br/>Image Browser</h3>
-                      <div className="inline-block bg-blue-500/10 border border-blue-500/20 text-blue-400 font-medium px-3 py-1 rounded-full text-xs mt-3">
-                        Version {appVersion}
+                    <AboutSilkCanvas />
+
+                    <div className="relative z-10 p-7 [@media(max-height:859px)]:p-6">
+                      {/* Hero: brand mark, product name, tagline, version */}
+                      <div className="flex items-center gap-5 [@media(max-height:859px)]:gap-4">
+                        <img
+                          src="./logo1.png"
+                          alt="SilkStack logo"
+                          className="h-[88px] w-[88px] shrink-0 rounded-2xl object-contain shadow-lg ring-1 ring-black/10 [@media(max-height:859px)]:h-[72px] [@media(max-height:859px)]:w-[72px]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <h3 className="text-2xl font-bold tracking-tight text-gray-50 [@media(max-height:859px)]:text-xl">SilkStack</h3>
+                            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+                              Image Browser
+                            </span>
+                          </div>
+                          <p className="mt-2 text-sm leading-relaxed text-gray-400 [@media(max-height:859px)]:mt-1.5">
+                            A privacy-first browser for AI-generated images.
+                          </p>
+                          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gray-700/60 bg-gray-800/70 px-2.5 py-0.5 text-[11px] font-medium text-gray-400">
+                            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                            Version {appVersion}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="pt-5 border-t border-gray-800/80">
-                      <p className="text-sm text-gray-400 leading-relaxed max-w-[250px] mx-auto">
-                        A powerful, privacy-first image browser built specially for AI-generated images.
-                      </p>
-                    </div>
 
-                    <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
-                      <button
-                        onClick={() =>
-                          window.electronAPI?.openExternal(WEBSITE_URL) ??
-                          window.open(WEBSITE_URL, '_blank')
-                        }
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-600 hover:border-gray-500 rounded-xl text-sm font-medium text-gray-200 transition-all shadow-sm hover:shadow-md"
-                      >
-                        <Globe size={18} />
-                        <span>Visit Website</span>
-                      </button>
-                      <button
-                        onClick={() => window.electronAPI?.openExternal('https://github.com/skkut/SilkStack-Image-Browser')}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-600 hover:border-gray-500 rounded-xl text-sm font-medium text-gray-200 transition-all shadow-sm hover:shadow-md"
-                      >
-                        <Github size={18} />
-                        <span>View on GitHub</span>
-                      </button>
-                    </div>
+                      {/* Highlights — tall windows only */}
+                      <div className="mt-6 grid grid-cols-3 gap-3 [@media(max-height:859px)]:hidden">
+                        <div className="rounded-xl border border-gray-700/40 bg-gray-900/40 p-3 backdrop-blur-sm">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-accent ring-1 ring-blue-500/20">
+                            <HardDrive size={15} />
+                          </div>
+                          <p className="mt-2.5 text-xs font-semibold text-gray-300">Local &amp; private</p>
+                          <p className="mt-1 text-[11px] leading-snug text-gray-400">
+                            Your library never leaves this device.
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-gray-700/40 bg-gray-900/40 p-3 backdrop-blur-sm">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-accent ring-1 ring-blue-500/20">
+                            <Search size={15} />
+                          </div>
+                          <p className="mt-2.5 text-xs font-semibold text-gray-300">Search everything</p>
+                          <p className="mt-1 text-[11px] leading-snug text-gray-400">
+                            Prompts, models, LoRAs, tags and more.
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-gray-700/40 bg-gray-900/40 p-3 backdrop-blur-sm">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-accent ring-1 ring-blue-500/20">
+                            <FileJson size={15} />
+                          </div>
+                          <p className="mt-2.5 text-xs font-semibold text-gray-300">Reads AI metadata</p>
+                          <p className="mt-1 text-[11px] leading-snug text-gray-400">
+                            Every generator format, parsed in place.
+                          </p>
+                        </div>
+                      </div>
 
-                    {/* MPL-2.0 §3.2(b) executable-form notice — keep visible in every distributed build */}
-                    <div className="pt-4 border-t border-gray-800/80">
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500 mb-1.5">
-                        Open Source
-                      </p>
-                      <p className="text-xs text-gray-500 leading-relaxed">
-                        This software contains code licensed under the Mozilla Public License
-                        2.0; the corresponding source is available at{' '}
+                      {/* Actions — fixed blue-600 is intentional: white text
+                          stays legible on it in both themes. */}
+                      <div className="mt-5 grid grid-cols-2 gap-2.5 [@media(max-height:859px)]:mt-4">
                         <button
                           onClick={() =>
-                            window.electronAPI?.openExternal(MPL_SOURCE_URL) ??
-                            window.open(MPL_SOURCE_URL, '_blank')
+                            window.electronAPI?.openExternal(WEBSITE_URL) ??
+                            window.open(WEBSITE_URL, '_blank')
                           }
-                          className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium align-baseline"
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
                         >
-                          mpl-covered-sources
-                          <ExternalLink size={12} />
+                          <Globe size={16} />
+                          <span>Visit Website</span>
                         </button>
-                        .
-                      </p>
-                    </div>
+                        <button
+                          onClick={() => window.electronAPI?.openExternal('https://github.com/skkut/SilkStack-Image-Browser')}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-700 bg-gray-800 px-4 py-2.5 text-sm font-medium text-gray-200 transition-colors hover:border-gray-600 hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+                        >
+                          <Github size={16} className="text-gray-400" />
+                          <span>View on GitHub</span>
+                        </button>
+                      </div>
 
-                    <div className="pt-6 font-medium text-xs text-gray-600 uppercase tracking-widest">
-                      © 2025 skkut
+                      {/* MPL-2.0 §3.2(b) executable-form notice — keep visible in every distributed build */}
+                      <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3.5 py-2.5">
+                        <Scale size={14} className="mt-0.5 shrink-0 text-gray-500" />
+                        <p className="text-[11px] leading-relaxed text-gray-400">
+                          Contains code licensed under the Mozilla Public License 2.0.
+                          {' '}Corresponding source:{' '}
+                          <button
+                            onClick={() =>
+                              window.electronAPI?.openExternal(MPL_SOURCE_URL) ??
+                              window.open(MPL_SOURCE_URL, '_blank')
+                            }
+                            className="inline-flex items-center gap-0.5 font-medium text-accent underline decoration-accent/30 underline-offset-2 transition-colors hover:decoration-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
+                          >
+                            mpl-covered-sources
+                            <ExternalLink size={10} />
+                          </button>
+                          .
+                        </p>
+                      </div>
+
+                      <div className="mt-4 text-center text-[10px] font-medium uppercase tracking-[0.2em] text-gray-500">
+                        © {new Date().getFullYear()} skkut
+                      </div>
                     </div>
                   </div>
                 </div>
