@@ -10,6 +10,7 @@ import ImageModalWindow from './components/ImageModalWindow';
 import StackWindow from './components/StackWindow';
 import CompareWindowShell from './components/CompareWindowShell';
 import DevToolsShell from './components/DevToolsShell';
+import { initSystemDateFormat } from './utils/systemDateFormat';
 
 // Each child window loads this same bundle with a query param selecting its
 // shell — the renderer has no other way to know which surface it is.
@@ -41,6 +42,10 @@ const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
+
+// Every window loads this bundle with its own preload, so each one has to ask
+// main for the OS date format (the IPC reply re-renders the date readouts).
+initSystemDateFormat();
 
 const root = ReactDOM.createRoot(rootElement);
 root.render(

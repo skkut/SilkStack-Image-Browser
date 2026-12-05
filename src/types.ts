@@ -363,6 +363,17 @@ export interface ElectronAPI {
     error?: string;
   }>;
   getTheme: () => Promise<{ shouldUseDarkColors: boolean }>;
+  /**
+   * The OS regional date/time format. Windows returns the exact short-date
+   * and time patterns from the user's regional settings (`dd-MM-yyyy`,
+   * `HH:mm:ss`); elsewhere only the locale is known and formatting falls
+   * back to Intl. Optional because test doubles need not provide it.
+   */
+  getSystemDateFormat?: () => Promise<{
+    locale?: string;
+    datePattern?: string;
+    timePattern?: string;
+  }>;
   onThemeUpdated: (
     callback: (theme: { shouldUseDarkColors: boolean }) => void,
   ) => () => void;

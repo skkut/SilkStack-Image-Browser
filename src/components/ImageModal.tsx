@@ -5,6 +5,7 @@ import { FileOperations } from "../services/fileOperations";
 import { cacheManager } from "../services/cacheManager";
 import { copyImageToClipboard, showInExplorer, openInNativeViewer, getAspectRatio } from "../utils/imageUtils";
 import { getImageAbsolutePath, quotePathForClipboard } from "../utils/pathUtils";
+import { formatDateTime, useSystemDateFormat } from "../utils/systemDateFormat";
 import { extractRawMetadataFromFile } from "../services/fileIndexer";
 import { isVideoFileName, resolveMediaMimeType } from "../utils/mediaTypes";
 import { getImageMediaUrl } from "../utils/mediaUrl";
@@ -1053,6 +1054,9 @@ const ImageModal: React.FC<ImageModalProps> = ({
   onFavoriteToggled,
   isStandaloneWindow = false,
 }) => {
+  // The OS regional date format (loaded over IPC by index.tsx). The popped-out
+  // viewer is its own window, so it runs this hook too.
+  const systemDateFormat = useSystemDateFormat();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   // Cache for preloaded images: imageId -> objectUrl
   const [imageCache, setImageCache] = useState<Map<string, string>>(new Map());
@@ -4261,7 +4265,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   aria-hidden="true"
                 />
                 <span className="break-all">
-                  {new Date(image.lastModified).toLocaleString()}
+                  {formatDateTime(image.lastModified, systemDateFormat)}
                 </span>
               </p>
               {/* Two rows of two, not one wrapping line: two short columns

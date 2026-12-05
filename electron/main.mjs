@@ -22,6 +22,7 @@ import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 import * as fileWatcher from "./fileWatcher.mjs";
 import { maybeSendUsagePing } from "./usagePing.mjs";
+import { getSystemDateFormat } from "./systemDateFormat.mjs";
 import { relocateCacheRecord } from "./cacheRelocation.mjs";
 import { pruneCacheEntries } from "./cachePruner.mjs";
 import { destinationName } from "./moveDestination.mjs";
@@ -2890,6 +2891,11 @@ function setupFileOperationHandlers() {
       shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
     };
   });
+
+  // The renderer's Intl default follows Chromium's app locale (`en-US` here),
+  // not the user's regional format — a `dd-MM-yyyy` machine would render
+  // `12/5/2026`. Main reads the OS setting; see src/utils/systemDateFormat.ts.
+  ipcMain.handle("get-system-date-format", () => getSystemDateFormat(app));
 
   ipcMain.handle("get-app-version", () => {
     return app.getVersion();

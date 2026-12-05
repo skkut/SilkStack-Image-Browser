@@ -14,6 +14,7 @@ import { isVideoFileName } from '../utils/mediaTypes';
 import { getImageMediaUrl } from '../utils/mediaUrl';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { baseModelForImage } from '../services/baseModelTable';
+import { formatDateTime, useSystemDateFormat } from '../utils/systemDateFormat';
 
 interface ImageTableProps {
   images: IndexedImage[];
@@ -576,6 +577,10 @@ interface ImageTableRowProps {
  * list around it renders nothing at jsdom's zero measured height).
  */
 export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, onImageClick, isSelected, isSemanticMatch, isAiTagMatch, baseModel, onContextMenu, gridTemplateColumns, getDragPayload }) => {
+  // The OS date format arrives asynchronously from main. Subscribing in the
+  // row itself means the memo comparator needs no extra field: a hook update
+  // re-renders the row even when its props are unchanged.
+  const systemDateFormat = useSystemDateFormat();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const thumbnailsDisabled = useSettingsStore((state) => state.disableThumbnails);
@@ -902,15 +907,16 @@ export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, 
         })()}
       </div>
       {/* Created — same value and same formatting as the modal's date line
-          under the filename (`new Date(lastModified).toLocaleString()`):
-          lastModified is the indexer's birthtime-with-mtime-fallback, i.e.
-          the file's creation time. */}
+          under the filename (`formatDateTime`): lastModified is the indexer's
+          birthtime-with-mtime-fallback, i.e. the file's creation time. The
+          OS regional format is used instead of the runtime's default locale,
+          which is Chromium's app locale and not the user's regional setting. */}
       <div
         className="px-3 py-2 text-gray-400 font-mono text-xs truncate"
-        title={image.lastModified ? new Date(image.lastModified).toLocaleString() : undefined}
+        title={image.lastModified ? formatDateTime(image.lastModified, systemDateFormat) : undefined}
       >
         {image.lastModified ? (
-          new Date(image.lastModified).toLocaleString()
+          formatDateTime(image.lastModified, systemDateFormat)
         ) : (
           <span className="text-gray-600">—</span>
         )}
