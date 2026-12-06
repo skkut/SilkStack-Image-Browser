@@ -58,6 +58,10 @@ All notable changes to this project will be documented in this file.
 - **Smaller star badges on cards** — the favourite star is more compact in the grid and in stack views (in-app and in their own windows): the hover outline is a little smaller, and a starred (filled) star is smaller still, so it no longer outweighs the card's other controls.
 - **Copy every selected path at once** — with several images selected, right-clicking one of them and choosing **Copy Image Path** now copies all selected paths, one quoted path per line, ready to paste into a script or terminal. Right-clicking outside the selection still copies only the image you clicked.
 
+### Security
+
+- **All 56 open Dependabot alerts cleared** — the root and `packages/metadata-engine` lockfiles now resolve every flagged package to its patched release: Electron 43.9.1, Vite 8.4.1, Vitest 4.1.12, tar 8.1.3, glob 14.0.7, minimatch 11.0.10, undici 6.29.1/7.30.1, cross-spawn 7.1.2, fast-uri 3.1.9, follow-redirects 1.16.3 and postcss-selector-parser 6.1.6, with refreshed `joi` and `ws` pins. `npm audit` now reports **0 vulnerabilities** for the app, its production dependency tree and the metadata engine. Packaging was verified with `electron-builder --dir`.
+
 ## [2.5.0] - 2026-10-16
 
 ### Added
