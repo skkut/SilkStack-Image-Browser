@@ -154,7 +154,7 @@ Managing subfolders is easier from the sidebar. The folder menu now offers Exclu
 
 ## License & Build Provenance
 
-This release contains Mozilla Public License 2.0 code. The corresponding source ships in the attached `silkstack-mpl-covered-sources-v2.6.0.zip` and in the repository's `mpl-covered-sources/` directory. Built from the private ai-intelligence revision `2a20cca`. Covered-sources ZIP SHA-256: `881D58652809E5CB0D4F4EB66B4C47AF70CDB2ABF27BF408F0957F1762A0EF58`.
+This release contains Mozilla Public License 2.0 code. The corresponding source ships in the attached `silkstack-mpl-covered-sources-v2.6.0.zip` and in the repository's `mpl-covered-sources/` directory. Built from the private ai-intelligence revision `2a20cca`. Covered-sources ZIP SHA-256: `CA825478E0D92382B4DA71C1B35FD8C1210B03628FF64B3B38C36B3DFBC67B09`.
 
 ## Feedback
 
