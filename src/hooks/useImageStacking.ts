@@ -80,6 +80,74 @@ const hashWithSeed = (str: string, seed: number): number => {
   return hash;
 };
 
+/**
+ * Compare two images under the view's sort order.
+ *
+ * This is the single ordering rule for image-level sorting, shared by the
+ * stack list (`sortItems`, via each item's representative image) and by the
+ * images *inside* an opened stack (`buildSubGroups`). Keeping one comparator
+ * is what stops the drill-down from showing an order the sort box does not
+ * claim.
+ */
+const compareImagesForSortOrder = (
+  imgA: IndexedImage,
+  imgB: IndexedImage,
+  sortOrder: SortOrder,
+  randomSeed?: number
+): number => {
+  // 'relevance' (semantic-only): the caller's array is already in the merge's
+  // score order — keep it. A 0 comparator + the ES2019 stable sort leaves the
+  // incoming order untouched.
+  if (sortOrder === 'relevance') return 0;
+  if (sortOrder === 'asc') return compareByNameAsc(imgA, imgB);
+  if (sortOrder === 'desc') {
+    const c = (imgB.name || '').localeCompare(imgA.name || '');
+    return c !== 0 ? c : compareById(imgA, imgB);
+  }
+  if (sortOrder === 'date-asc') {
+    const c = (imgA.lastModified || 0) - (imgB.lastModified || 0);
+    return c !== 0 ? c : compareByNameAsc(imgA, imgB);
+  }
+  if (sortOrder === 'date-desc') {
+    const c = (imgB.lastModified || 0) - (imgA.lastModified || 0);
+    return c !== 0 ? c : compareByNameAsc(imgA, imgB);
+  }
+  if (sortOrder === 'random') {
+    const seed = randomSeed || 0;
+    const hashA = hashWithSeed(imgA.id, seed);
+    const hashB = hashWithSeed(imgB.id, seed);
+    if (hashA !== hashB) return hashA - hashB;
+    return compareById(imgA, imgB);
+  }
+  // Stack-size sorts (Stacks view only) compare cards, not images. Inside a
+  // stack every item is a single image, so there is no size to compare and the
+  // internal default — newest first — is the honest order. This mirrors the
+  // store's own fallback for these sorts outside the Stacks view.
+  const c = (imgB.lastModified || 0) - (imgA.lastModified || 0);
+  return c !== 0 ? c : compareByNameAsc(imgA, imgB);
+};
+
+/**
+ * Sort a stack's member images by the view's sort order, with the
+ * starred-first preference applied first (skipped for 'relevance', exactly as
+ * the library grid skips it in semantic mode).
+ */
+const sortImagesForView = (
+  images: IndexedImage[],
+  displayStarredFirst: boolean,
+  sortOrder: SortOrder,
+  randomSeed?: number
+): IndexedImage[] => {
+  if (sortOrder === 'relevance') return [...images];
+  return [...images].sort((a, b) => {
+    if (displayStarredFirst) {
+      if (a.isFavorite && !b.isFavorite) return -1;
+      if (!a.isFavorite && b.isFavorite) return 1;
+    }
+    return compareImagesForSortOrder(a, b, sortOrder, randomSeed);
+  });
+};
+
 const sortItems = (
   items: StackItem[],
   sortOrder: SortOrder,
@@ -103,26 +171,6 @@ const sortItems = (
       if (!favA && favB) return 1;
     }
 
-    if (sortOrder === 'asc') return compareByNameAsc(imgA, imgB);
-    if (sortOrder === 'desc') {
-      const c = (imgB.name || '').localeCompare(imgA.name || '');
-      return c !== 0 ? c : compareById(imgA, imgB);
-    }
-    if (sortOrder === 'date-asc') {
-      const c = (imgA.lastModified || 0) - (imgB.lastModified || 0);
-      return c !== 0 ? c : compareByNameAsc(imgA, imgB);
-    }
-    if (sortOrder === 'date-desc') {
-      const c = (imgB.lastModified || 0) - (imgA.lastModified || 0);
-      return c !== 0 ? c : compareByNameAsc(imgA, imgB);
-    }
-    if (sortOrder === 'random') {
-      const seed = randomSeed || 0;
-      const hashA = hashWithSeed(imgA.id, seed);
-      const hashB = hashWithSeed(imgB.id, seed);
-      if (hashA !== hashB) return hashA - hashB;
-      return compareById(imgA, imgB);
-    }
     // Stack-size sorts (Stacks view only). Stacks always hold >= 2 images
     // (size-1 groups are emitted as singletons), so "fewest" starts at 2.
     // Equal sizes tie-break by cover name — the input array's order comes
@@ -135,7 +183,7 @@ const sortItems = (
       const c = getItemCount(a) - getItemCount(b);
       return c !== 0 ? c : compareByNameAsc(imgA, imgB);
     }
-    return compareById(imgA, imgB);
+    return compareImagesForSortOrder(imgA, imgB, sortOrder, randomSeed);
   });
 };
 
@@ -248,21 +296,23 @@ function buildGroupLabel(image: IndexedImage, dimensions: StackGroupByDimension[
  * When `dimensions` is `['prompt']` (the default), behaviour is identical to
  * the original prompt-only grouping. Pass `['model']`, `['loras']`, or any
  * combination like `['model', 'prompt']` for compound grouping.
+ *
+ * `sortOrder` is the top bar's active sort. It is honored *inside* each
+ * sub-group and across the sub-group panels (each panel is ordered by its
+ * first card), so an open stack reorders exactly like the library grid when
+ * the user changes the sort. The `date-desc` default keeps the historical
+ * stack-internal order for any caller that does not supply a view sort.
  */
 function buildSubGroups(
   images: IndexedImage[],
   displayStarredFirst: boolean,
   dimensions: StackGroupByDimension[] = ['prompt'],
+  sortOrder: SortOrder = 'date-desc',
+  randomSeed?: number,
 ): StackSubGroup[] {
   // When no dimensions are selected, collapse everything into a single group.
   if (dimensions.length === 0) {
-    const sorted = [...images].sort((a, b) => {
-      if (displayStarredFirst) {
-        if (a.isFavorite && !b.isFavorite) return -1;
-        if (!a.isFavorite && b.isFavorite) return 1;
-      }
-      return (b.lastModified || 0) - (a.lastModified || 0);
-    });
+    const sorted = sortImagesForView(images, displayStarredFirst, sortOrder, randomSeed);
     return [{
       promptHash: simpleHash('__all__'),
       prompt: '',
@@ -287,32 +337,20 @@ function buildSubGroups(
     }
   }
 
-  // Build a set of starred image IDs for fast lookup in sub-group sorting
-  const starredIds = new Set(images.filter(img => img.isFavorite).map(img => img.id));
-
-  interface SubGroupWithDate {
+  interface SubGroupWithLead {
     sg: StackSubGroup;
-    maxLastModified: number;
+    leadImage: IndexedImage;
   }
 
-  const subGroupItems: SubGroupWithDate[] = [];
+  const subGroupItems: SubGroupWithLead[] = [];
 
   for (const [groupKey, sgImages] of byKey) {
-    const sorted = [...sgImages].sort((a, b) => {
-      // Starred images first within each sub-group
-      if (displayStarredFirst) {
-        if (a.isFavorite && !b.isFavorite) return -1;
-        if (!a.isFavorite && b.isFavorite) return 1;
-      }
-      // Then by lastModified descending
-      return (b.lastModified || 0) - (a.lastModified || 0);
-    });
+    const sorted = sortImagesForView(sgImages, displayStarredFirst, sortOrder, randomSeed);
     const repImage = sorted[0];
     const label = buildGroupLabel(repImage, dimensions);
     // Set prompt to the label so the external SimilarityStackExpandedView
     // component displays the correct header regardless of grouping dimensions.
     const prompt = label;
-    const maxLastModified = sgImages.reduce((max, img) => Math.max(max, img.lastModified || 0), 0);
 
     // Build structured dimension data for separate heading display.
     const dimensionData = dimensions.length > 0 ? dimensions.map(dim => {
@@ -339,23 +377,25 @@ function buildSubGroups(
         coverImageId: repImage.id,
         size: sorted.length,
       },
-      maxLastModified,
+      leadImage: repImage,
     });
   }
 
-  // Sort sub-groups: starred-containing first, then by the latest image's date descending, then size, then alphabetically by label
+  // Order the panels by their first card, so the drill-down reads in the
+  // chosen order from top to bottom. Starred panels still lead (matching the
+  // old behaviour and the grid's starred-first preference); 'relevance' is
+  // the exception — it keeps the first-seen (score) order like everywhere
+  // else. Ties fall back to size then label, the pre-existing rule.
   subGroupItems.sort((a, b) => {
+    if (sortOrder === 'relevance') return 0;
     if (displayStarredFirst) {
-      const starA = a.sg.imageIds.some(id => starredIds.has(id));
-      const starB = b.sg.imageIds.some(id => starredIds.has(id));
-      if (starA && !starB) return -1;
-      if (!starA && starB) return 1;
+      if (a.leadImage.isFavorite && !b.leadImage.isFavorite) return -1;
+      if (!a.leadImage.isFavorite && b.leadImage.isFavorite) return 1;
     }
-    // Newest image first
-    if (b.maxLastModified !== a.maxLastModified) {
-      return b.maxLastModified - a.maxLastModified;
-    }
-    return b.sg.size - a.sg.size || a.sg.label.localeCompare(b.sg.label);
+    const c = compareImagesForSortOrder(a.leadImage, b.leadImage, sortOrder, randomSeed);
+    return c !== 0
+      ? c
+      : b.sg.size - a.sg.size || a.sg.label.localeCompare(b.sg.label);
   });
 
   return subGroupItems.map(item => item.sg);
@@ -371,7 +411,12 @@ export { buildSubGroups, resolvePrompt, resolveModel, resolveLoras };
  * Group images by similarityGroupId or stackGroupId (fast, O(n)).
  * Used when annotations have been loaded and stackGroupId is available.
  */
-function groupByAnnotation(images: IndexedImage[], displayStarredFirst: boolean): StackItem[] {
+function groupByAnnotation(
+  images: IndexedImage[],
+  displayStarredFirst: boolean,
+  sortOrder: SortOrder,
+  randomSeed?: number,
+): StackItem[] {
   const stackGroups = new Map<string, IndexedImage[]>();
   const ungrouped: IndexedImage[] = [];
 
@@ -392,7 +437,10 @@ function groupByAnnotation(images: IndexedImage[], displayStarredFirst: boolean)
   const result: StackItem[] = [];
 
   for (const [groupKey, groupImages] of stackGroups) {
-    const sorted = [...groupImages].sort((a, b) => {
+    // The cover is the stack's face, not a view ordering: it stays the newest
+    // (starred-first) member as it always has, even when the member list below
+    // follows a different sort.
+    const coverImage = [...groupImages].sort((a, b) => {
       // When starred-first is enabled, favorited images come first within the stack
       if (displayStarredFirst) {
         if (a.isFavorite && !b.isFavorite) return -1;
@@ -400,12 +448,22 @@ function groupByAnnotation(images: IndexedImage[], displayStarredFirst: boolean)
       }
       // Then by lastModified descending (newest first)
       return (b.lastModified || 0) - (a.lastModified || 0);
-    });
+    })[0];
+
+    // Member order follows the view's sort so the drill-down — which receives
+    // this list — honors the sort box. 'relevance' keeps the score order the
+    // caller was handed; sorting by date here is what used to erase it.
+    const sorted = sortImagesForView(groupImages, displayStarredFirst, sortOrder, randomSeed);
 
     if (sorted.length === 1) {
       result.push(sorted[0]);
     } else {
-      const subGroups = buildSubGroups(sorted, displayStarredFirst);
+      const subGroups = buildSubGroups(sorted, displayStarredFirst, undefined, sortOrder, randomSeed);
+
+      // basePrompt labels the stack (window title / "Back to..." bar), so it
+      // must not change with the view's sort. Resolve the group holding the
+      // cover — under the old default sort that was always subGroups[0].
+      const baseGroup = subGroups.find(sg => sg.imageIds.includes(coverImage.id));
 
       result.push({
         // Stable identity (see ImageStack.id): keyed by the GROUP, not by the
@@ -413,11 +471,11 @@ function groupByAnnotation(images: IndexedImage[], displayStarredFirst: boolean)
         // changed with membership would reset any view keyed by it.
         id: `stack-${groupKey}`,
         groupKey,
-        coverImage: sorted[0],
+        coverImage,
         images: sorted,
         count: sorted.length,
         subGroups,
-        basePrompt: subGroups[0]?.prompt || '',
+        basePrompt: baseGroup?.prompt || subGroups[0]?.prompt || '',
       });
     }
   }
@@ -459,7 +517,7 @@ export const useImageStacking = (
     const hasGrouped = images.some(img => resolveStackGroupKey(img) !== undefined);
 
     const items = hasGrouped
-      ? groupByAnnotation(images, displayStarredFirst)
+      ? groupByAnnotation(images, displayStarredFirst, sortOrder, randomSeed)
       : images;
 
     return sortItems(items, sortOrder, displayStarredFirst, randomSeed);

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Sort control works inside an open stack** — changing **Sort** while a stack is open now reorders the images in it, in the Library drill-down and the Stacks tab alike. Newest/Oldest, A-Z/Z-A, Random (with **Reshuffle**) and Relevance order the cards and their prompt panels; starred-first still applies, and the stack's cover and prompt title stay unchanged.
+
 ## [2.6.0] - 2026-12-07
 
 ### Added

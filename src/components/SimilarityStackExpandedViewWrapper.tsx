@@ -119,6 +119,12 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
   const setStackGroupByDimensions = useSettingsStore(s => s.setStackGroupByDimensions);
   const stackHighlightPromptVariations = useSettingsStore(s => s.stackHighlightPromptVariations);
   const setStackHighlightPromptVariations = useSettingsStore(s => s.setStackHighlightPromptVariations);
+  // The top bar's sort must order the images inside an open stack the same way
+  // it orders the grid. Read here (not from props) because this view replaces
+  // the grid rather than sitting beside it; the popped-out stack window gets
+  // the same values through the store's cross-window settings sync.
+  const sortOrder = useImageStore(s => s.sortOrder);
+  const randomSeed = useImageStore(s => s.randomSeed);
   const toggleFavorite = useImageStore(s => s.toggleFavorite);
   const toggleImageSelection = useImageStore(s => s.toggleImageSelection);
 
@@ -129,7 +135,13 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
 
   const subGroups = useMemo(() => {
     if (images.length === 0) return [];
-    const groups = buildSubGroups(images, displayStarredFirst, stackGroupByDimensions);
+    const groups = buildSubGroups(
+      images,
+      displayStarredFirst,
+      stackGroupByDimensions,
+      sortOrder,
+      randomSeed,
+    );
 
     // Variation markup is drill-down-only decoration, so it is layered on here
     // rather than inside buildSubGroups — that function also runs for every
@@ -138,7 +150,7 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
       return groups;
     }
     return withPromptVariationSegments(groups, 'Prompt');
-  }, [images, displayStarredFirst, stackGroupByDimensions, stackHighlightPromptVariations]);
+  }, [images, displayStarredFirst, stackGroupByDimensions, stackHighlightPromptVariations, sortOrder, randomSeed]);
 
   // ── Dimension labels for the external component heading ──────────────
 

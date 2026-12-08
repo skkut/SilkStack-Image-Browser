@@ -181,6 +181,8 @@ The key design decision: **drill-down uses group-key filtering, not text-based f
 
 **Sub-group display**: Every stack drill-down shows prompt headers, even for single-prompt stacks. The prompt label in a dark panel is displayed above its images, making it clear what prompt generated each group. Sub-groups are recomputed from the `images` prop by the wrapper (respecting the user's Group by dimensions), not passed in.
 
+**Sort order inside the drill-down**: the top bar's Sort control is applied by `buildSubGroups` — to the images within each sub-group *and* to the panels themselves (each panel is ordered by its first card). `relevance` preserves the incoming score order, starred-first still leads (except under `relevance`, matching the grid), and the stack-size sorts (`Most/Fewest Images`) fall back to newest-first because they compare cards, not images. The stack's cover and `basePrompt` deliberately do **not** follow the view sort — they remain the newest member and its prompt.
+
 **Image layout**: Sub-group images use `computeJustifiedLayout()` — the same algorithm as `ImageGrid` — producing identical justified rows. Each image card uses `useThumbnail()` for thumbnail loading and includes selection checkboxes, favorite stars, and hover filename overlays matching `ImageCard` behavior.
 
 **Closing the drill-down:** two paths, one rule — the view closes when its group is no longer a stack (fewer than two members, i.e. it fell to a singleton or disappeared):

@@ -387,6 +387,74 @@ describe.skipIf(!import.meta.env.VITE_AI_FEATURES_AVAILABLE)('useImageStacking H
     expect(stack.subGroups[1].size).toBe(3);
   });
 
+  it('orders a stack\'s images by the view sort order, not always newest-first', () => {
+    useSettingsStore.setState({ displayStarredFirst: false });
+    // After the settings write: the settings→store sync resets a non-ephemeral
+    // sortOrder on every settings write, so the store value must come last.
+    useImageStore.setState({ sortOrder: 'asc' });
+
+    // Same prompt → one sub-group. The newest image is NOT the A-Z first one,
+    // so the two orders can be told apart.
+    const images: IndexedImage[] = [
+      createImage({ id: '1', name: 'b.png', prompt: 'A cat', lastModified: 1000, stackGroupId: 'cat-hash' }),
+      createImage({ id: '2', name: 'c.png', prompt: 'A cat', lastModified: 900, stackGroupId: 'cat-hash' }),
+      createImage({ id: '3', name: 'a.png', prompt: 'A cat', lastModified: 800, stackGroupId: 'cat-hash' }),
+    ];
+
+    const { result } = renderHook(() => useImageStacking(images, true));
+    const stack = result.current.stackedItems[0] as any;
+
+    expect(stack.images.map((img: IndexedImage) => img.id)).toEqual(['3', '1', '2']);
+    expect(stack.subGroups[0].imageIds).toEqual(['3', '1', '2']);
+    // The cover is the stack's face, not a view ordering — it stays the newest.
+    expect(stack.coverImage.id).toBe('1');
+    // The label also stays tied to the cover, not to the sort.
+    expect(stack.basePrompt).toBe('A cat');
+  });
+
+  it('orders sub-group panels by their first card under a name sort', () => {
+    useSettingsStore.setState({ displayStarredFirst: false });
+    // After the settings write — see the note in the previous test.
+    useImageStore.setState({ sortOrder: 'asc' });
+
+    // Zebra's newest image is newer, so 'date-desc' puts it first (covered
+    // above). Under A-Z the Apple panel must lead.
+    const images: IndexedImage[] = [
+      createImage({ id: 'z1', name: 'Z1.png', prompt: 'Zebra', lastModified: 1000, stackGroupId: 'g' }),
+      createImage({ id: 'z2', name: 'Z2.png', prompt: 'Zebra', lastModified: 900, stackGroupId: 'g' }),
+      createImage({ id: 'a1', name: 'A1.png', prompt: 'Apple', lastModified: 500, stackGroupId: 'g' }),
+      createImage({ id: 'a2', name: 'A2.png', prompt: 'Apple', lastModified: 400, stackGroupId: 'g' }),
+    ];
+
+    const { result } = renderHook(() => useImageStacking(images, true));
+    const stack = result.current.stackedItems[0] as any;
+
+    expect(stack.subGroups.map((sg: any) => sg.label)).toEqual(['Apple', 'Zebra']);
+    expect(stack.subGroups[0].imageIds).toEqual(['a1', 'a2']);
+    expect(stack.subGroups[1].imageIds).toEqual(['z1', 'z2']);
+  });
+
+  it('keeps the incoming score order inside a stack when sortOrder is relevance', () => {
+    useSettingsStore.setState({ displayStarredFirst: false });
+    // After the settings write — relevance is ephemeral, but the settings
+    // write above would otherwise run while the store still held its default.
+    useImageStore.setState({ sortOrder: 'relevance' });
+
+    // Arrives in semantic score order: '2' first even though '1' is newest and
+    // '3' is oldest — a date sort would reorder all three.
+    const images: IndexedImage[] = [
+      createImage({ id: '2', prompt: 'A cat', lastModified: 500, stackGroupId: 'cat-hash' }),
+      createImage({ id: '1', prompt: 'A cat', lastModified: 1000, stackGroupId: 'cat-hash' }),
+      createImage({ id: '3', prompt: 'A cat', lastModified: 700, stackGroupId: 'cat-hash' }),
+    ];
+
+    const { result } = renderHook(() => useImageStacking(images, true));
+    const stack = result.current.stackedItems[0] as any;
+
+    expect(stack.images.map((img: IndexedImage) => img.id)).toEqual(['2', '1', '3']);
+    expect(stack.subGroups[0].imageIds).toEqual(['2', '1', '3']);
+  });
+
   it('preserves the incoming (semantic score) order when sortOrder is relevance', () => {
     useImageStore.setState({ sortOrder: 'relevance' });
     useSettingsStore.setState({ displayStarredFirst: false });

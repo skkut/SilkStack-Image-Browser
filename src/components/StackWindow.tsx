@@ -12,6 +12,7 @@ import { serializeStackImages } from '../services/stackWindowService';
 import { useAiFeaturesEnabled } from '../services/aiFeatureAccess';
 import { FileOperations } from '../services/fileOperations';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useImageStore } from '../store/useImageStore';
 
 /**
  * StackWindow — a similarity stack popped out into its own Electron window
@@ -128,6 +129,10 @@ const StackWindow: React.FC = () => {
   const aiFeaturesEnabled = useAiFeaturesEnabled();
   const displayStarredFirst = useSettingsStore(s => s.displayStarredFirst);
   const stackGroupByDimensions = useSettingsStore(s => s.stackGroupByDimensions);
+  // Same sort the wrapper reads — a Shift+click run must be measured over the
+  // order the cards are actually drawn in.
+  const sortOrder = useImageStore(s => s.sortOrder);
+  const randomSeed = useImageStore(s => s.randomSeed);
   const [payload, setPayload] = useState<StackWindowPayload | null>(null);
   const [images, setImages] = useState<IndexedImage[]>([]);
   const [selectedImages, setSelectedImages] = useState<Set<string>>(() => new Set());
@@ -367,9 +372,9 @@ const StackWindow: React.FC = () => {
   // newest-first, not drawn order, and a run over it would select a different
   // set of cards than the ones between the two clicks.
   const displayOrder = useMemo(
-    () => buildSubGroups(images, displayStarredFirst, stackGroupByDimensions)
+    () => buildSubGroups(images, displayStarredFirst, stackGroupByDimensions, sortOrder, randomSeed)
       .flatMap((group) => group.imageIds),
-    [images, displayStarredFirst, stackGroupByDimensions],
+    [images, displayStarredFirst, stackGroupByDimensions, sortOrder, randomSeed],
   );
 
   const handleRangeSelection = useCallback((imageId: string) => {
