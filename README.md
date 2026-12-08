@@ -1,46 +1,46 @@
 # SilkStack Image Browser
 
-> _A beautiful image browser built specially for viewing and organizing ComfyUI generated images._
+> _A beautiful image browser for organizing and viewing ComfyUI generated images & videos._
 
-**SilkStack Image Browser** is a **local image browser and manager** focused on viewing AI-generated images.
-It scans your folders, parses metadata from popular tools (ComfyUI, Automatic1111) and lets you search, filter and organize your images by prompt, model, and more - running entirely on your machine, with your images never leaving it.
+**SilkStack Image Browser** is a **local image browser and manager** focused on viewing AI-generated images & videos.
+It scans your folders, parses metadata from popular tools (ComfyUI, Automatic1111) and lets you search, filter and organize your images by prompt, model, and more - running entirely on your local machine.
 
 ![SilkStack Image Browser main UI](docs/screenshot-hero-grid.webp)
 
-> This repo is a fork of the upstream **"Image MetaHub v0.13.0"**.
+---
+
+## Key features
+
+- **Fast local browser** for AI images - no accounts, no cloud, and your library never leaves your machine.
+- **Rich metadata parsing** for ComfyUI, Automatic1111 and other tools, including WebP.
+- **Adaptive image grid** that sizes every tile to its own aspect ratio to reduce empty space, with smooth scrolling.
+- **Auto-watch** - output folders are monitored in real time, so new generations appear as they are written.
+- **Powerful search & filters** by prompt text, model, base model, steps, CFG, megapixels, sampler, seed, etc.
+- **Base model column** - see which architecture each image came from (`SD 1.5`, `SDXL 1.0`, `Pony`, `Flux.1 D`, `Krea 2`, `Qwen 2.1`, `ZImageTurbo`, …), and sort, filter, search and browse those architectures as cards of their own in the **Models** tab. Answers are looked up once per checkpoint and cached locally; anything the lookup cannot identify can be assigned by hand in **Settings → Base Models**, and the whole library updates at once.
+- **Similarity stacks (premium)** - Keep your library organized by collapsing near-identical generations into grouped stack cards. Open a stack and further group them by Prompt, Model or Loras, and **Highlight** marks the exact words that differ between the prompts in a stack.
+- **Auto-tags (premium) and manual tags** for faster organization and discovery (see [Auto-Tagging Documentation](docs/AUTO-TAGGING.md)).
+- **Full image viewer** with zoom and a minimap for navigating large images, `Ctrl+F` to search inside the prompt, and a compact window mode that shows nothing but the image.
+- **Collapsible, image-first UI** - panels fold away for an uninterrupted view, the window layout is more compact, and sidebar folders can carry emoji icons.
+- **Automatic system theme** - SilkStack follows the OS light/dark setting, with no manual theme switching.
+- **Removable drives** - add folders from USB drives, SD cards or mounted encrypted drives; they remain invisible when unmounted and are restored automatically when the drive is reconnected.
+- **Drag & Drop to ComfyUI** - drag an image onto ComfyUI to load its prompt and workflow.
+- **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid.
+- **Image Compare (premium)** - overlay two same-shaped renders in their own window and wipe between them with a hover slider.
+- **AI features (premium)** - [semantic search](#semantic-search---search-by-meaning), [AI auto-tagging](#ai-auto-tagging) and [similarity stacks](#similarity-stacks--prompt-variation-highlighting), all running **fully locally** on your own GPU.
+- **…and plenty of usable features** - just try it out 😉.
 
 ---
 
-## Key features (overview)
 
-- **Fast local browser** for AI images (no accounts, no cloud, your library never leaves your machine)
-- **Rich metadata parsing** for ComfyUI and other tools, including WebP format.
-- **Beautiful Image Grid** with adaptive layout and smooth scrolling.
-- **Auto-Watch functionality** for real-time monitoring of output folders during generation.
-- **Powerful search & filters** by prompt text, model, base model, steps, CFG, megapixels, sampler, seed, etc.
-- **Smart Library** with clustering stacks and collections
-- **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid
-- **Image Compare (premium)** - overlay two same-shaped renders in their own window and wipe between them with a hover slider
-- **Auto-tags and manual tags** for faster organization and discovery (see [Auto-Tagging Documentation](docs/AUTO-TAGGING.md))
-- **Full image viewer** with zoom, a minimap, in-prompt search and a compact window mode
-- **Drag & Drop to ComfyUI** - Drag and drop images to ComfyUI to automatically load the prompt and workflow.
-- **AI features (premium)** - [semantic search](#semantic-search---search-by-meaning), [AI auto-tagging](#ai-auto-tagging) and [similarity stacks](#similarity-stacks--prompt-variation-highlighting), all running **fully locally** on your own GPU.
+## The viewing experience
 
-## What's new in SilkStack
+![Image viewer with in-prompt search and minimap](docs/Image-View-Ctrl-F-Minimap.jpg)
 
-I have added a lot of new features to this project, notably:
+- **Zoom & minimap** - zoom into the details and a minimap appears in the corner showing which part of the image you are looking at; drag it to move around. The footer keeps your zoom percentage with a one-click reset.
+- **`Ctrl+F` in the viewer** - search inside the prompt of the image on screen, however long it is. Matches are highlighted with a match counter; `Enter` and `Shift+Enter` step through them, `Esc` closes the search.
+- **Compact window mode** - collapse the viewer into a slim window that shows nothing but the image, so it can sit beside your generation tool while you work.
 
-- **An adaptive Image Grid** that automatically adjusts images based on the aspect ratio of the images and reduces white spaces.
-- **Collapsible UI** that focuses on providing the best user experience for viewing images.
-- **New Window layout** that is more compact and easier to navigate.
-- **Compact window mode** - The image viewer can collapse into a slim window that shows just the image, so you can keep working in another app while keeping an eye on your latest generations.
-- **Minimap & in-prompt search** - Zoom into a large image and a minimap appears for quick navigation; press `Ctrl+F` to search inside the prompt of the image you are viewing.
-- **Prompt variation highlighting** - In similarity stacks, SilkStack shows you exactly which words differ between the prompts behind each image.
-- **Base model column** - See which architecture each image came from (`SD 1.5`, `SDXL 1.0`, `Pony`, `Flux.1 D`, `Krea 2`, `Qwen 2.1`, `ZImageTurbo`, …), sort and filter by it, search for it by name, and browse those architectures as cards of their own in the **Models** tab — click one to filter the library to it. The answer is looked up once per checkpoint and cached locally, so a library full of images from a handful of checkpoints costs a handful of requests, ever. Anything the lookup cannot identify — an outdated or deleted model file, say — you can map by hand in **Settings → Base Models**, and the whole library updates at once.
-- **Easier Themes** - Removed the need to apply themes manually. The app will now automatically apply the system theme (Light/Dark).
-- **Navigation improvements** - Added folders to the sidebar for easier navigation. You can also add emoji icons to folders 😉.
-- **Support for Removable Drives** - You can add folders from removable drives (USB drives, SD cards, mount encrypted drives etc.) to the sidebar and the app will automatically restore the folders when the drive is reconnected.
-- **& A lot of usability improvements** - Just try it out 😉.
+![Compact window mode viewer](docs/Compact-window-mode-viewer.jpg)
 
 ---
 
@@ -51,30 +51,6 @@ Everything under **AI Intelligence** runs on your own machine via WebGPU - no cl
 The AI features are the premium part of SilkStack. They are unlocked with a license key in **Settings → License** - either a **7-day free trial** that turns into a monthly subscription (cancel anytime, ends by itself if you cancel) or a **one-time lifetime license**. Both are sold on Gumroad and email you a key to paste in.
 
 ![Semantic search and AI features in SilkStack](docs/Semantic-Search-and-AI%20Features.jpg)
-
-### Albums - manual photo collections
-
-The **Albums** tab is for the collections search cannot make for you: the handful of favourites you keep coming back to, a themed category, or a clean, hand-picked batch of photos for LoRA training.
-
-- **Create an album, then add photos** from its own picker, or select images anywhere in the library and use **Add to Album** in the selection toolbar.
-- **View the album as one grid.** Photos use the same justified grid as the Library, with the same selection model: click to open, checkbox or Ctrl/Cmd+click to select, Shift+click for a range, and drag-select. The footer's selection toolbar (count, Deselect, favourite, add to another album, delete, merge) works here too; **Remove from album** sits directly before **Add photos** in the album header. The top bar's search narrows albums by name on the overview and photos by their metadata inside an album, and its sort control (A-Z, Z-A, newest/oldest, random) orders both lists.
-- **The library filters stay out of Albums.** Folder, model, base-model, LoRA, scheduler, megapixel, tag/favourite and advanced filters are shown dimmed and non-interactive while Albums is open, because an album is a curated set rather than a filtered library view; hovering any disabled section explains how to return to filtering. They keep their state for when you return to the Library.
-- **In the viewer, the Tags section becomes Tags & Albums** (with Albums unlocked) - see every album the photo belongs to, add it from the **Add to album** menu, or remove it with one click, without leaving the viewer.
-- **Remove photos one at a time or in bulk**. Rename, re-describe and delete albums whenever you like.
-- **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
-- **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding and are hidden from the album until the drive is back — the membership itself is never dropped.
-- Albums are stored **locally**, survive restarts, and follow in-app moves and renames. No model is loaded for this feature - it runs entirely on your machine.
-
-### Image Compare - wipe between two renders
-
-Select exactly two images that share an aspect ratio and a **Compare** button appears in the selection toolbar. It opens a separate window with both pictures overlaid, and a split line you move by sliding the pointer across the image - the right-hand image wipes over the left, so a pose tweak, a LoRA's effect or an upscale against its source is visible in place.
-
-- The action is offered only for **two stills of the same shape** (within a 1% ratio tolerance), so the overlay always lines up.
-- **Zoom into both at once.** Scroll the wheel (or use the footer's **− / +** controls) and both pictures scale together; the window grows with the zoom so the picture stays whole — exactly like the viewer's compact mode — until the display's work area runs out, after which drag to pan the zoomed region. Double-click toggles Fit/2×, and **0** returns to Fit. Both images are mapped onto one shared box, so a 512px and a 2048px version of the same shot stay exactly aligned under the split.
-- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay wipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side; the layout is saved and the next comparison opens in it.
-- **Maximise keeps the picture's shape.** Clicking the window's maximise button does not stretch the frame to the screen: it grows to the picture's largest fit at its own aspect ratio (up to the display's work area) and the picture is scaled up to fill it, exactly like the viewer's compact mode. Zooming inside that frame crops and pans rather than resizing the window.
-- **Drag the split handle** to place the divider, or hover across the picture as before; **←/→** nudge it (Shift moves 10%), **Home/End** snap to an edge, and **Escape** closes the window.
-- **The window opens compacted to the picture** — the picture's own size at 1×, or the display's fit for a larger file — rather than as a large empty frame; a stale maximised state from an earlier session is ignored. It opens centred the first time and returns to the last position after that, and if you enlarge the window by hand the picture stays centred in it. It reads only the two selected files through the same local media protocol as the viewer.
 
 ### Semantic search - search by meaning
 
@@ -116,6 +92,30 @@ Near-identical generations are grouped into **stacks**, so a folder full of 40 v
 - **Settings → AI Intelligence** lists every cached model with its size, and lets you delete individual models to reclaim disk space. Deleted models are re-downloaded the next time they are needed.
 - On a laptop with two GPUs, set the GPU in **Settings → AI Intelligence** to *High performance* so the models run on the discrete GPU instead of the integrated one.
 
+### Albums - manual photo collections
+
+The **Albums** tab is for the collections search cannot make for you: the handful of favourites you keep coming back to, a themed category, or a clean, hand-picked batch of photos for LoRA training.
+
+- **Create an album, then add photos** from its own picker, or select images anywhere in the library and use **Add to Album** in the selection toolbar.
+- **View the album as one grid.** Photos use the same justified grid as the Library, with the same selection model: click to open, checkbox or Ctrl/Cmd+click to select, Shift+click for a range, and drag-select. The footer's selection toolbar (count, Deselect, favourite, add to another album, delete, merge) works here too; **Remove from album** sits directly before **Add photos** in the album header. The top bar's search narrows albums by name on the overview and photos by their metadata inside an album, and its sort control (A-Z, Z-A, newest/oldest, random) orders both lists.
+- **The library filters stay out of Albums.** Folder, model, base-model, LoRA, scheduler, megapixel, tag/favourite and advanced filters are shown dimmed and non-interactive while Albums is open, because an album is a curated set rather than a filtered library view; hovering any disabled section explains how to return to filtering. They keep their state for when you return to the Library.
+- **In the viewer, the Tags section becomes Tags & Albums** (with Albums unlocked) - see every album the photo belongs to, add it from the **Add to album** menu, or remove it with one click, without leaving the viewer.
+- **Remove photos one at a time or in bulk**. Rename, re-describe and delete albums whenever you like.
+- **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
+- **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding and are hidden from the album until the drive is back — the membership itself is never dropped.
+- Albums are stored **locally**, survive restarts, and follow in-app moves and renames. No model is loaded for this feature - it runs entirely on your machine.
+
+### Image Compare - wipe between two renders
+
+Select exactly two images that share an aspect ratio and a **Compare** button appears in the selection toolbar. It opens a separate window with both pictures overlaid, and a split line you move by sliding the pointer across the image - the right-hand image wipes over the left, so a pose tweak, a LoRA's effect or an upscale against its source is visible in place.
+
+- The action is offered only for **two stills of the same shape** (within a 1% ratio tolerance), so the overlay always lines up.
+- **Zoom into both at once.** Scroll the wheel (or use the footer's **− / +** controls) and both pictures scale together; the window grows with the zoom so the picture stays whole — exactly like the viewer's compact mode — until the display's work area runs out, after which drag to pan the zoomed region. Double-click toggles Fit/2×, and **0** returns to Fit. Both images are mapped onto one shared box, so a 512px and a 2048px version of the same shot stay exactly aligned under the split.
+- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay wipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side; the layout is saved and the next comparison opens in it.
+- **Maximise keeps the picture's shape.** Clicking the window's maximise button does not stretch the frame to the screen: it grows to the picture's largest fit at its own aspect ratio (up to the display's work area) and the picture is scaled up to fill it, exactly like the viewer's compact mode. Zooming inside that frame crops and pans rather than resizing the window.
+- **Drag the split handle** to place the divider, or hover across the picture as before; **←/→** nudge it (Shift moves 10%), **Home/End** snap to an edge, and **Escape** closes the window.
+- **The window opens compacted to the picture** — the picture's own size at 1×, or the display's fit for a larger file — rather than as a large empty frame; a stale maximised state from an earlier session is ignored. It opens centred the first time and returns to the last position after that, and if you enlarge the window by hand the picture stays centred in it. It reads only the two selected files through the same local media protocol as the viewer.
+
 ### License, privacy & offline use
 
 - The AI section is gated behind a premium license. Once activated, the license state is cryptographically stamped and verified locally.
@@ -127,15 +127,6 @@ Near-identical generations are grouped into **stacks**, so a folder full of 40 v
 
 ---
 
-## The viewing experience
-
-![Image viewer with in-prompt search and minimap](docs/Image-View-Ctrl-F-Minimap.jpg)
-
-- **Zoom & minimap** - zoom into the details and a minimap appears in the corner showing which part of the image you are looking at; drag it to move around. The footer keeps your zoom percentage with a one-click reset.
-- **`Ctrl+F` in the viewer** - search inside the prompt of the image on screen, however long it is. Matches are highlighted with a match counter; `Enter` and `Shift+Enter` step through them, `Esc` closes the search.
-- **Compact window mode** - collapse the viewer into a slim window that shows nothing but the image, so it can sit beside your generation tool while you work.
-
-![Compact window mode viewer](docs/Compact-window-mode-viewer.jpg)
 
 
 ## Development
@@ -171,4 +162,4 @@ If you're interested in contributing (bugfixes, parser support, UX tweaks, etc.)
 
 SilkStack Image Browser is built by **Saravana (skkut)** using AI and Vibe Coding, feedback from the community is welcome.
 
-Special thanks to the upstream project [Image MetaHub](https://github.com/LuqP2/Image-MetaHub) for the base code.
+Special thanks to the upstream project [Image MetaHub](https://github.com/LuqP2/Image-MetaHub) for the base code, forked from **"Image MetaHub v0.13.0"**.
