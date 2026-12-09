@@ -110,11 +110,9 @@ The **Albums** tab is for the collections search cannot make for you: the handfu
 Select exactly two images that share an aspect ratio and a **Compare** button appears in the selection toolbar. It opens a separate window with both pictures overlaid, and a split line you move by sliding the pointer across the image - the right-hand image wipes over the left, so a pose tweak, a LoRA's effect or an upscale against its source is visible in place.
 
 - The action is offered only for **two stills of the same shape** (within a 1% ratio tolerance), so the overlay always lines up.
-- **Zoom into both at once.** Scroll the wheel (or use the footer's **− / +** controls) and both pictures scale together; the window grows with the zoom so the picture stays whole — exactly like the viewer's compact mode — until the display's work area runs out, after which drag to pan the zoomed region. Double-click toggles Fit/2×, and **0** returns to Fit. Both images are mapped onto one shared box, so a 512px and a 2048px version of the same shot stay exactly aligned under the split.
-- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay wipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side; the layout is saved and the next comparison opens in it.
-- **Maximise keeps the picture's shape.** Clicking the window's maximise button does not stretch the frame to the screen: it grows to the picture's largest fit at its own aspect ratio (up to the display's work area) and the picture is scaled up to fill it, exactly like the viewer's compact mode. Zooming inside that frame crops and pans rather than resizing the window.
-- **Drag the split handle** to place the divider, or hover across the picture as before; **←/→** nudge it (Shift moves 10%), **Home/End** snap to an edge, and **Escape** closes the window.
-- **The window opens compacted to the picture** — the picture's own size at 1×, or the display's fit for a larger file — rather than as a large empty frame; a stale maximised state from an earlier session is ignored. It opens centred the first time and returns to the last position after that, and if you enlarge the window by hand the picture stays centred in it. It reads only the two selected files through the same local media protocol as the viewer.
+- **Zoom into both at once.** Scroll the wheel (or use the footer's **− / +** controls) and both pictures scale together; the window grows with the zoom so the picture stays whole and in sync with each other.
+- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay wipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side.
+- **The window opens compacted to the picture** — the picture's own size at 1×, or the display's fit for a larger file — rather than as a large empty frame.
 
 ### License, privacy & offline use
 
@@ -127,8 +125,6 @@ Select exactly two images that share an aspect ratio and a **Compare** button ap
 
 ---
 
-
-
 ## Development
 
 This repo contains the full source code for the core app.
@@ -138,21 +134,6 @@ This repo contains the full source code for the core app.
 
 > **Note:** the `ai-intelligence` module (semantic search, auto-tagging, vector similarity) is *not* part of this repository. When it is absent at build time the entire AI surface is compiled out and the app builds and runs as a plain local image browser - which is exactly what the open-source build does.
 
-Basic dev commands:
-
-```bash
-# install dependencies
-npm install
-
-# run in dev mode
-npm run dev:app
-
-# build production bundle
-npm run build
-
-# build desktop app (no publish)
-npm run electron-dist
-```
 
 If you're interested in contributing (bugfixes, parser support, UX tweaks, etc.), feel free to open an issue or PR.
 

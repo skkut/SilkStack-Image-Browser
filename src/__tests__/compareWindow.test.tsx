@@ -241,6 +241,23 @@ describe.skipIf(!compareWindowModules[COMPARE_WINDOW_KEY])('CompareWindow', () =
     expect(screen.getByText('Fit')).toBeTruthy();
   });
 
+  it('zooms toward the wheel pointer with both layers registered', () => {
+    const { slider } = renderWindow();
+    const leftStage = screen.getByAltText('left.png').parentElement as HTMLElement;
+    const rightStage = screen.getByAltText('right.png').parentElement as HTMLElement;
+
+    // 1024x1024 on a 1600x900 work area: this step's frame is 1005px wide by
+    // 804px tall, so the width will hold the whole zoomed picture — anchoring
+    // it there is meaningless, the clamp centres it — while the height is
+    // already at the display cap and stays cropped. Only the height axis
+    // anchors: the point under the pointer keeps its place vertically,
+    // 603 x (1 - 1.25) = -150.75, on the one transform both layers share.
+    fireEvent.wheel(slider, { deltaY: -120, clientX: 603, clientY: 603 });
+
+    expect(leftStage.style.transform).toBe('translate(0px, -150.75px) scale(1.25)');
+    expect(rightStage.style.transform).toBe(leftStage.style.transform);
+  });
+
   it('opens at the picture size and grows the requested frame with the zoom', () => {
     const request = vi.fn();
     const { slider } = renderWindow(() => {}, request);
@@ -340,6 +357,26 @@ describe.skipIf(!compareWindowModules[COMPARE_WINDOW_KEY])('CompareWindow', () =
     fireEvent.pointerUp(view, { pointerId: 1 });
 
     expect(leftStage.style.transform).toContain('translate(-20px, -30px)');
+    expect(rightStage.style.transform).toBe(leftStage.style.transform);
+  });
+
+  it('anchors a side-by-side wheel on the pane under the pointer', () => {
+    const { view, rightPane } = renderSideBySide();
+    // Lay the right pane out beside the left one as the real flex row does:
+    // 780px wide, starting at 788 (after the 8px gap). The anchor is measured
+    // in the pane the pointer is over, not always in the left pane.
+    rightPane.getBoundingClientRect = () =>
+      ({ ...rectFor(780, 780), left: 788, x: 788, right: 1568 }) as DOMRect;
+    const leftStage = screen.getByAltText('left.png').parentElement as HTMLElement;
+    const rightStage = screen.getByAltText('right.png').parentElement as HTMLElement;
+
+    // 290px into the right pane, 390px down. Both axes stay cropped at 1.25x
+    // (a 975px picture in a 780x804 pane), so the whole step anchors on the
+    // pointer: 290 x (1 - 1.25) and 390 x (1 - 1.25). One shared transform
+    // carries it to both panes.
+    fireEvent.wheel(view, { deltaY: -120, clientX: 1078, clientY: 390 });
+
+    expect(leftStage.style.transform).toBe('translate(-72.5px, -97.5px) scale(1.25)');
     expect(rightStage.style.transform).toBe(leftStage.style.transform);
   });
 
