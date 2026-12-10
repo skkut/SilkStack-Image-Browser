@@ -16,6 +16,7 @@ import {
   ChevronUp,
   Folder,
   Star,
+  StarOff,
   X,
   Zap,
   Play,
@@ -85,6 +86,7 @@ import {
 } from "../utils/windowSizing";
 import ImageMinimap from "./ImageMinimap";
 import ImageAlbumsSectionWrapper from "./ImageAlbumsSectionWrapper";
+import Toast from "./Toast";
 import type { Point } from "../utils/minimapGeometry";
 import { useImageStore } from "../store/useImageStore";
 import { useAiFeaturesEnabled } from "../services/aiFeatureAccess";
@@ -131,6 +133,27 @@ interface ViewMetrics {
   imageWidth: number;
   imageHeight: number;
 }
+
+/**
+ * A brief toast confirming an action that would otherwise land silently —
+ * starring from the keyboard, or deleting the image on screen. It is the same
+ * card the main window uses, in the same top-right corner.
+ */
+interface ActionNotice {
+  /** Bumped per notice, so a repeated action remounts the toast — replaying
+   *  its slide-in and restarting its dismissal timer. */
+  id: number;
+  message: string;
+  tone: "success" | "danger";
+  /** The leading icon: a star for the favourite toggle, a bin for delete. */
+  Icon: LucideIcon;
+}
+
+/**
+ * How long an action toast stays up. The main window's notices use the same
+ * three seconds, so the two windows speak with one voice.
+ */
+const ACTION_NOTICE_MS = 3000;
 
 // Helper function to format LoRA with weight
 const formatLoRA = (lora: string | LoRAInfo): string => {
@@ -1874,6 +1897,56 @@ const ImageModal: React.FC<ImageModalProps> = ({
   const currentIsFavorite =
     imageFromStore?.isFavorite ?? image.isFavorite ?? false;
 
+  // Brief confirmation for actions that would otherwise be silent. The
+  // favourite star lives in the metadata panel, so with the panel collapsed
+  // (or hidden by compact mode) S changes nothing the user can see; a delete
+  // simply swaps the picture for the next one with no word about what went.
+  // The toast is the main window's own component, in the same top-right
+  // corner, so the viewer adds no second notification language.
+  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
+  const actionNoticeIdRef = useRef(0);
+
+  const showActionNotice = useCallback(
+    (message: string, tone: ActionNotice["tone"], Icon: LucideIcon) => {
+      actionNoticeIdRef.current += 1;
+      setActionNotice({ id: actionNoticeIdRef.current, message, tone, Icon });
+    },
+    [],
+  );
+
+  // Stable identity: the Toast restarts its dismissal timer whenever
+  // `onDismiss` changes, so an inline arrow would push the dismissal back on
+  // every render — and the viewer re-renders while images and metadata load.
+  const dismissActionNotice = useCallback(() => setActionNotice(null), []);
+
+  // The last favourite value this viewer itself asked for, kept only until the
+  // authoritative value arrives. The popped-out viewer forwards the toggle to
+  // the main window and learns the result back over IPC, so deriving the next
+  // state from the still-old prop would show the same toast twice for two quick
+  // presses — and disagree with the star that eventually flips.
+  const favoriteIntentRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    favoriteIntentRef.current = null;
+  }, [currentIsFavorite, image.id]);
+
+  const toggleFavoriteWithNotice = useCallback(() => {
+    const nextFavorite = !(favoriteIntentRef.current ?? currentIsFavorite);
+    favoriteIntentRef.current = nextFavorite;
+    if (onFavoriteToggled) onFavoriteToggled(image.id);
+    else toggleFavorite(image.id);
+    showActionNotice(
+      nextFavorite ? "Added to favorites" : "Removed from favorites",
+      nextFavorite ? "success" : "danger",
+      nextFavorite ? Star : StarOff,
+    );
+  }, [
+    currentIsFavorite,
+    image.id,
+    onFavoriteToggled,
+    toggleFavorite,
+    showActionNotice,
+  ]);
+
   const getTagSource = (tag: string): 'manual' | 'auto' | 'metadata' => {
     if (currentMetadataTags.includes(tag)) return 'metadata';
     if (currentAutoTags.includes(tag)) return 'auto';
@@ -3222,8 +3295,8 @@ const ImageModal: React.FC<ImageModalProps> = ({
 
       // S = Star (toggle favourite). Only outside text entry, so typing "s" in
       // the tag field stays typing; modifier chords stay with the global
-      // hotkeys. onFavoriteToggled lets the standalone viewer window forward
-      // the change to the main window's store.
+      // hotkeys. The toast it raises is the only feedback that exists when the
+      // metadata panel is collapsed, where the star itself is off screen.
       if (
         !event.ctrlKey &&
         !event.metaKey &&
@@ -3234,8 +3307,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
       ) {
         event.preventDefault();
         event.stopPropagation();
-        if (onFavoriteToggled) onFavoriteToggled(image.id);
-        else toggleFavorite(image.id);
+        toggleFavoriteWithNotice();
         return;
       }
 
@@ -3330,9 +3402,9 @@ const ImageModal: React.FC<ImageModalProps> = ({
     onNavigateNext,
     onNavigatePrevious,
     toggleFullscreen,
-    image.id, // S stars whichever image is on screen, not the one it opened with
-    onFavoriteToggled,
-    toggleFavorite,
+    // S stars whichever image is on screen, not the one it opened with — the
+    // callback closes over the current id and the current favourite value.
+    toggleFavoriteWithNotice,
     isStandaloneWindow, // C is a window feature, not a browser-modal one
     toggleCompactMode,
     toggleSidebar,
@@ -3434,6 +3506,13 @@ const ImageModal: React.FC<ImageModalProps> = ({
 
       const result = await FileOperations.deleteFile(imageToDelete);
       if (result.success) {
+        // The picture is about to be replaced by its neighbour (or the window
+        // closed), so this toast is the only account of what was just removed.
+        showActionNotice(
+          `Deleted "${imageToDelete.name}"`,
+          "danger",
+          Trash2,
+        );
         // The file is in the trash; remove what the index derived from it so
         // a cached thumbnail or metadata record can never outlive the image.
         // Not awaited: the invokes are already on their way to main, and the
@@ -3497,14 +3576,6 @@ const ImageModal: React.FC<ImageModalProps> = ({
       onTagRemoved(image.id, tag);
     } else {
       removeTagFromImage(image.id, tag);
-    }
-  };
-
-  const handleToggleFavorite = () => {
-    if (onFavoriteToggled) {
-      onFavoriteToggled(image.id);
-    } else {
-      toggleFavorite(image.id);
     }
   };
 
@@ -4210,7 +4281,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                    row is right now. */
                 <div className="flex items-start gap-2 py-1.5">
                   <button
-                    onClick={handleToggleFavorite}
+                    onClick={toggleFavoriteWithNotice}
                     className={`shrink-0 h-7 flex items-center px-0.5 rounded transition-all ${
                       currentIsFavorite
                         ? "text-yellow-400 hover:text-yellow-300"
@@ -4785,6 +4856,22 @@ const ImageModal: React.FC<ImageModalProps> = ({
           </div>
         </div>
 
+        {/* Action feedback — starred, unstarred, deleted — in the same toast
+            card the main window raises, in the same top-right corner. Rendered
+            here rather than inside the image pane so the pane's pan and drag
+            gestures never see the dismiss click. Keyed by notice: a repeated
+            action remounts the toast, replaying its slide-in and restarting
+            its own dismissal timer. */}
+        {actionNotice && (
+          <Toast
+            key={actionNotice.id}
+            message={actionNotice.message}
+            tone={actionNotice.tone}
+            icon={actionNotice.Icon}
+            duration={ACTION_NOTICE_MS}
+            onDismiss={dismissActionNotice}
+          />
+        )}
 
       </div>
 

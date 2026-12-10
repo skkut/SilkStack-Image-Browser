@@ -28,7 +28,23 @@ vi.hoisted(() => {
 import React from "react";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import ImageModal from "../components/ImageModal";
+import { FileOperations } from "../services/fileOperations";
 import type { IndexedImage } from "../types";
+
+// Delete runs through the real FileOperations otherwise, which in jsdom has no
+// Electron bridge and would report failure — and the notice only appears after
+// a successful delete.
+vi.mock("../services/fileOperations", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../services/fileOperations")>();
+  return {
+    ...actual,
+    FileOperations: {
+      ...actual.FileOperations,
+      deleteFile: vi.fn(async () => ({ success: true })),
+    },
+  };
+});
 
 /**
  * Viewer keyboard shortcuts.
@@ -117,6 +133,57 @@ describe("ImageModal viewer shortcuts", () => {
     await press("S", { shiftKey: true });
 
     expect(onFavoriteToggled).toHaveBeenCalledWith("dir::test.png");
+  });
+
+  it("confirms a starring press with a green notice", async () => {
+    render(
+      <ImageModal
+        image={makeImage()}
+        onClose={() => {}}
+        onFavoriteToggled={vi.fn()}
+      />,
+    );
+
+    await press("s");
+
+    const notice = screen.getByRole("status");
+    expect(notice.getAttribute("data-tone")).toBe("success");
+    expect(notice.textContent).toContain("Added to favorites");
+  });
+
+  it("confirms an unstarring press with a red notice", async () => {
+    render(
+      <ImageModal
+        image={makeImage({ isFavorite: true })}
+        onClose={() => {}}
+        onFavoriteToggled={vi.fn()}
+      />,
+    );
+
+    await press("s");
+
+    const notice = screen.getByRole("status");
+    expect(notice.getAttribute("data-tone")).toBe("danger");
+    expect(notice.textContent).toContain("Removed from favorites");
+  });
+
+  it("names the deleted image in a red notice", async () => {
+    const originalConfirm = window.confirm;
+    window.confirm = vi.fn(() => true);
+    try {
+      render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+      await press("Delete");
+
+      expect(vi.mocked(FileOperations.deleteFile)).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "test.png" }),
+      );
+      const notice = screen.getByRole("status");
+      expect(notice.getAttribute("data-tone")).toBe("danger");
+      expect(notice.textContent).toContain('Deleted "test.png"');
+    } finally {
+      window.confirm = originalConfirm;
+    }
   });
 
   it("advertises each shortcut in the matching button's tooltip", () => {
