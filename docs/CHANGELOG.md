@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The stacking toggle leaves the footer while a stack is open** — with a stack open in the Library drill-down, the footer no longer shows the stack/unstack button. Opening a stack already suspends stacking, so the button had nothing sensible to do there; it comes back when you leave the stack.
 - **The compare window zooms toward the pointer** — scrolling the wheel now magnifies the region under the cursor rather than the frame's corner, in both the overlaid wipe and the side-by-side layout, and both pictures still share one transform so they stay exactly registered. On an axis the window is growing to hold whole the picture stays centred, which is where it would land anyway.
 - **The Sort control works inside an open stack** — changing **Sort** while a stack is open now reorders the images in it, in the Library drill-down and the Stacks tab alike. Newest/Oldest, A-Z/Z-A, Random (with **Reshuffle**) and Relevance order the cards and their prompt panels; starred-first still applies, and the stack's cover and prompt title stay unchanged.
 

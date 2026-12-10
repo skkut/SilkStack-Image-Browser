@@ -46,7 +46,7 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 
 ## Premium AI features
 
-Everything under **AI Intelligence** runs on your own machine via WebGPU - no cloud service, no account, no API keys, and external dependencies. Your images, prompts and tags are also never uploaded anywhere.
+Every **AI Premium feature** runs locally on your machine via WebGPU (built-in) - no cloud service, no account, no API keys, not even local/external dependencies like Ollama. Your images, prompts and tags do not leave the application.
 
 The AI features are the premium part of SilkStack. They are unlocked with a license key in **Settings → License** - either a **7-day free trial** that turns into a monthly subscription (cancel anytime, ends by itself if you cancel) or a **one-time lifetime license**. Both are sold on Gumroad and email you a key to paste in.
 

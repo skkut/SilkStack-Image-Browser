@@ -1590,6 +1590,9 @@ export default function App() {
           </main>
           
           {activeView === 'library' && (
+            /* Stacking is suspended while a stack drill-down is open (opening
+               one calls setStackingEnabled(false)); showing the toggle there
+               would let it turn stacking back on underneath the open stack. */
             <Footer
               viewMode={viewMode}
               onViewModeChange={toggleViewMode}
@@ -1602,7 +1605,7 @@ export default function App() {
               onCancelAutoTag={cancelAutoTagging}
               onCancelClustering={cancelClustering}
               onCancelSemanticIndex={cancelSemanticIndexing}
-              showStackingToggle={true}
+              showStackingToggle={!libraryStackContext}
               showAutoTag={true}
               onAutoTag={handleAutoTag}
               isAutoTagging={isAutoTagging}
