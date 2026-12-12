@@ -27,6 +27,13 @@ interface FooterProps {
   onCancelClustering?: () => void;
   onCancelSemanticIndex?: () => void;
   hasDirectories?: boolean;
+  /**
+   * Models tab only: shows the "Group by base model" checkbox before the
+   * file-name toggle. Absent in every other view, where grouping means
+   * nothing. The Models view owns the setting and passes it down, so this
+   * footer stays presentational.
+   */
+  groupByBaseModel?: { checked: boolean; onChange: (checked: boolean) => void };
   children?: React.ReactNode;
 }
 
@@ -155,6 +162,7 @@ const Footer: React.FC<FooterProps> = ({
   onCancelClustering,
   onCancelSemanticIndex,
   hasDirectories = false,
+  groupByBaseModel,
   children,
 }) => {
   // Runtime gate: stacking & auto-tag UI requires premium license
@@ -415,6 +423,27 @@ const Footer: React.FC<FooterProps> = ({
             onEject={handleEjectModels}
             unloading={isUnloading}
           />
+        )}
+        {/* Group by base model — Models tab only, and a display-only
+            preference like the file-name and starred toggles. */}
+        {groupByBaseModel && (
+          <label
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-1 py-1 rounded-lg text-xs font-medium cursor-pointer select-none hover:bg-white/5 transition-all duration-200 ${
+              groupByBaseModel.checked
+                ? 'text-gray-300'
+                : 'text-gray-500 hover:text-gray-300'
+            }`}
+            title="Group the cards under the base model their images were made with"
+          >
+            <input
+              type="checkbox"
+              checked={groupByBaseModel.checked}
+              onChange={(event) => groupByBaseModel.onChange(event.target.checked)}
+              className="w-3.5 h-3.5 cursor-pointer rounded border-gray-600 bg-gray-700 text-accent focus:ring-2 focus:ring-accent"
+              data-testid="group-by-base-model-toggle"
+            />
+            Group by base model
+          </label>
         )}
         {/* Always-show-file-names toggle — quick access to Settings → General.
             Like starred-first, a plain display preference: not license-gated. */}

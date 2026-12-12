@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Box } from 'lucide-react';
+import { Box, Boxes } from 'lucide-react';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { IndexedImage } from '../types';
@@ -14,6 +14,103 @@ interface ModelEntry {
   images: IndexedImage[];
   count: number;
 }
+
+/** One base-model section of the grouped Models grid. */
+interface ModelGroup {
+  /** The resolved base model every card under it belongs to; `null` for the
+   *  trailing group of cards the lookup could not answer. */
+  baseModel: string | null;
+  /** What the section heading shows. */
+  label: string;
+  /** Images in the group — the base-model card's count, kept for ordering
+   *  even when that card is hidden for a single-checkpoint group. */
+  imageCount: number;
+  /** The base-model card first (when the group earns one), then checkpoints. */
+  cards: ModelEntry[];
+}
+
+const UNKNOWN_BASE_MODEL_LABEL = 'Unknown base model';
+
+const sortCardsByCountThenName = (cards: ModelEntry[]): ModelEntry[] =>
+  cards.sort((a, b) => {
+    const countDiff = b.count - a.count;
+    if (countDiff !== 0) return countDiff;
+    return a.name.localeCompare(b.name);
+  });
+
+/**
+ * Re-buckets the flat entries under the base model their *images* resolve to.
+ *
+ * A card is placed by the images it shows, not by its own name: a checkpoint
+ * used on images of two architectures (a renamed file, a mixed folder) appears
+ * in both groups, each card carrying only its group's images. The base-model
+ * card yields to its group's heading when there is only one checkpoint under
+ * it — the heading already names the base model, so the card would just repeat
+ * it — and when it is shown, it leads. Sort order alone cannot put it first
+ * (in a one-image group its count ties with the checkpoint's), so it is placed
+ * explicitly. Everything the lookup cannot answer, the '(no model)' entry
+ * included, lands in one trailing group rather than disappearing when
+ * grouping is switched on.
+ */
+const groupEntriesByBaseModel = (entries: ModelEntry[]): ModelGroup[] => {
+  const groups = new Map<string | null, ModelGroup>();
+
+  for (const entry of entries) {
+    // Cheap despite the repeated calls: `baseModelForImage` is memoized per
+    // distinct checkpoint (hash + name), not per image, so every image of the
+    // same checkpoint is a flat lookup.
+    const buckets = new Map<string | null, IndexedImage[]>();
+    for (const image of entry.images) {
+      const baseModel = baseModelForImage(image) || null;
+      const bucket = buckets.get(baseModel);
+      if (bucket) bucket.push(image);
+      else buckets.set(baseModel, [image]);
+    }
+
+    for (const [baseModel, images] of buckets) {
+      let group = groups.get(baseModel);
+      if (!group) {
+        group = { baseModel, label: baseModel ?? UNKNOWN_BASE_MODEL_LABEL, imageCount: 0, cards: [] };
+        groups.set(baseModel, group);
+      }
+      // `entry.images` is already newest-first, so each bucket keeps that
+      // order; the count is the group's own slice, not the card's library-wide
+      // total.
+      group.cards.push({ ...entry, images, count: images.length });
+    }
+  }
+
+  const withBaseCardFirst = Array.from(groups.values())
+    .map((group) => {
+      const baseCard = group.cards.find((card) => card.kind === 'baseModel');
+      const rest = sortCardsByCountThenName(group.cards.filter((card) => card !== baseCard));
+      // The base-model card earns its place only when the group holds more
+      // than one checkpoint: with one, the section heading already says the
+      // base model and the card would be a second copy of the same fact.
+      const showBaseCard = !!baseCard && rest.length > 1;
+      return {
+        ...group,
+        imageCount: baseCard?.count ?? 0,
+        cards: showBaseCard && baseCard ? [baseCard, ...rest] : rest,
+      };
+    })
+    .filter((group) => group.cards.length > 0);
+
+  // Groups follow the same count-then-name rule as the flat grid. The
+  // base-model card aggregates every image of its group, so its count is the
+  // group's total — even when the card itself is hidden above. The unknown
+  // group is pinned last by contract.
+  const known = withBaseCardFirst
+    .filter((group) => group.baseModel !== null)
+    .sort((a, b) => {
+      const countDiff = b.imageCount - a.imageCount;
+      if (countDiff !== 0) return countDiff;
+      return a.label.localeCompare(b.label);
+    });
+  const unknown = withBaseCardFirst.filter((group) => group.baseModel === null);
+
+  return [...known, ...unknown];
+};
 
 interface ModelViewProps {
   onModelSelect: (modelName: string) => void;
@@ -36,6 +133,11 @@ export const ModelView: React.FC<ModelViewProps> = ({ onModelSelect, onBaseModel
 
   const imageSize = useSettingsStore((state) => state.viewZoomLevels.model);
   const { viewMode, toggleViewMode } = useSettingsStore();
+
+  // Persisted view preference: grouping is a layout choice for this tab, so it
+  // survives tab switches and restarts like the zoom level beside it.
+  const groupByBaseModel = useSettingsStore((state) => state.modelViewGroupByBaseModel);
+  const setGroupByBaseModel = useSettingsStore((state) => state.setModelViewGroupByBaseModel);
 
   const [sortBy] = useState<'count' | 'name'>('count');
 
@@ -128,10 +230,34 @@ export const ModelView: React.FC<ModelViewProps> = ({ onModelSelect, onBaseModel
     return sorted;
   }, [filteredImages, directories, sortBy, baseModelTableVersion]);
 
+  // Built only while the toggle is on: grouping walks every card's images, and
+  // the flat grid must keep its current cost for users who never opt in.
+  const modelGroups = useMemo(
+    () => (groupByBaseModel ? groupEntriesByBaseModel(modelEntries) : []),
+    [modelEntries, groupByBaseModel],
+  );
+
   // The blank entry counts as a checkpoint card, as it always has; base model
   // cards are reported separately so the two dimensions stay legible.
   const checkpointCount = modelEntries.filter((entry) => entry.kind === 'model').length;
   const baseModelCount = modelEntries.length - checkpointCount;
+
+  const gridTemplateColumns = `repeat(auto-fill, minmax(${Math.min(350, Math.max(250, imageSize))}px, 1fr))`;
+
+  const renderCard = (entry: ModelEntry) => (
+    <ModelCard
+      key={`${entry.kind}-${entry.name}`}
+      modelName={entry.name}
+      images={entry.images}
+      imageCount={entry.count}
+      kind={entry.kind}
+      onClick={() => (
+        entry.kind === 'baseModel'
+          ? onBaseModelSelect(entry.name)
+          : onModelSelect(entry.name)
+      )}
+    />
+  );
 
   return (
     <section className="flex flex-col h-full min-h-0 pt-3">
@@ -146,25 +272,33 @@ export const ModelView: React.FC<ModelViewProps> = ({ onModelSelect, onBaseModel
               Index images containing metadata to see models here.
             </p>
           </div>
-        ) : (
-          <div
-            className="grid gap-4"
-            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${Math.min(350, Math.max(250, imageSize))}px, 1fr))` }}
-          >
-            {modelEntries.map((entry) => (
-              <ModelCard
-                key={`${entry.kind}-${entry.name}`}
-                modelName={entry.name}
-                images={entry.images}
-                imageCount={entry.count}
-                kind={entry.kind}
-                onClick={() => (
-                  entry.kind === 'baseModel'
-                    ? onBaseModelSelect(entry.name)
-                    : onModelSelect(entry.name)
-                )}
-              />
+        ) : groupByBaseModel ? (
+          <div className="flex flex-col gap-7 pb-1">
+            {modelGroups.map((group) => (
+              <section key={group.baseModel ?? '__unknown__'} aria-label={group.label}>
+                <div className="flex items-center gap-2 mb-3 pr-1">
+                  {group.baseModel ? (
+                    <Boxes className="w-4 h-4 shrink-0 text-indigo-400" />
+                  ) : (
+                    <Box className="w-4 h-4 shrink-0 text-gray-500" />
+                  )}
+                  <h3
+                    className="text-sm font-semibold text-gray-200 truncate"
+                    title={group.label}
+                  >
+                    {group.label}
+                  </h3>
+                  <div className="h-px flex-1 bg-gray-800/80" />
+                </div>
+                <div className="grid gap-4" style={{ gridTemplateColumns }}>
+                  {group.cards.map(renderCard)}
+                </div>
+              </section>
             ))}
+          </div>
+        ) : (
+          <div className="grid gap-4" style={{ gridTemplateColumns }}>
+            {modelEntries.map(renderCard)}
           </div>
         )}
       </div>
@@ -175,6 +309,11 @@ export const ModelView: React.FC<ModelViewProps> = ({ onModelSelect, onBaseModel
         filteredCount={filteredImages.length}
         totalCount={selectionTotalImages}
         enrichmentProgress={enrichmentProgress}
+        groupByBaseModel={
+          modelEntries.length > 0
+            ? { checked: groupByBaseModel, onChange: setGroupByBaseModel }
+            : undefined
+        }
         customText={
           baseModelCount > 0
             ? `Showing ${checkpointCount} models · ${baseModelCount} base models`

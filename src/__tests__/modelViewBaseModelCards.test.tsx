@@ -21,6 +21,11 @@ const ipc = vi.hoisted(() => {
     resolveBaseModels: vi.fn(),
     clearBaseModelTable: vi.fn().mockResolvedValue({ success: true }),
     setBaseModelMappings: vi.fn().mockResolvedValue({ success: true, entries: {} }),
+    // The persisted settings store probes these the moment a setting changes;
+    // without them the grouping toggle's write rejects as an unhandled
+    // promise.
+    getSettings: vi.fn().mockResolvedValue({}),
+    saveSettings: vi.fn().mockResolvedValue(undefined),
   };
   (globalThis as any).window = (globalThis as any).window || {};
   (globalThis as any).window.electronAPI = bridge;
@@ -31,6 +36,7 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ModelView } from '../components/ModelView';
 import { useImageStore } from '../store/useImageStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { loadBaseModelTable } from '../services/baseModelTable';
 import { type BaseModelEntry, type IndexedImage } from '../types';
 
@@ -112,6 +118,8 @@ const isBaseModelCard = (card: HTMLElement) => card.textContent?.includes('Base 
 beforeEach(() => {
   vi.clearAllMocks();
   useImageStore.setState({ selectedBaseModels: [], selectedModels: [] });
+  // The grouping toggle is persisted, so it must not leak between tests.
+  useSettingsStore.setState({ modelViewGroupByBaseModel: false });
 });
 
 describe('Models view — merged checkpoint and base-model grid', () => {
@@ -225,5 +233,148 @@ describe('Models view — merged checkpoint and base-model grid', () => {
     renderView();
 
     expect(screen.getByText(`Showing 1 models · 1 base models`)).toBeTruthy();
+  });
+});
+
+describe('Models view — group by base model', () => {
+  /** The toolbar checkbox; present whenever there is at least one card. */
+  const groupToggle = () => screen.getByRole('checkbox', { name: 'Group by base model' });
+
+  /** A group section by its heading text. */
+  const groupFor = (label: string) => screen.getByRole('region', { name: label });
+
+  /** Card titles in a group, in DOM order. The label `<p>` carries the title. */
+  const cardTitlesIn = (region: HTMLElement) =>
+    Array.from(region.querySelectorAll('p[title]')).map((p) => p.getAttribute('title'));
+
+  it('is off by default and leaves the flat, interleaved grid in place', async () => {
+    seed();
+    await load(entries());
+
+    renderView();
+
+    expect((groupToggle() as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    // The merged grid still shows both families, ungrouped.
+    expect(cardFor(SD15)).toBeTruthy();
+    expect(cardFor('dreamshaper_8')).toBeTruthy();
+
+    // The control sits in the footer, ahead of the file-name toggle.
+    expect(groupToggle().closest('footer')).not.toBeNull();
+    const fileNameToggle = screen.getByRole('button', { name: 'Always show file names' });
+    expect(
+      groupToggle().compareDocumentPosition(fileNameToggle) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('labels each group with its base model and puts the base-model card first', async () => {
+    // Two checkpoints per architecture, so each group earns its base-model card.
+    const sd15Second = image('sd15-second', {
+      models: ['realisticVision_40B'],
+      metadata: { normalizedMetadata: { model_hash: '6ce0161689' } } as any,
+    });
+    const sdxlSecond = image('sdxl-second', {
+      models: ['ponyDiffusionV6XL'],
+      metadata: { normalizedMetadata: { model_hash: 'abcd123456' } } as any,
+    });
+    seed([HASHED, NAMED, sd15Second, sdxlSecond]);
+    await load({
+      [AUTOV2_KEY]: { baseModel: SD15 },
+      'name:juggernautxl v9': { baseModel: SDXL },
+      'autov2:abcd123456': { baseModel: SDXL },
+    });
+
+    renderView();
+    fireEvent.click(groupToggle());
+
+    // One section per resolved base model, each headed by its name.
+    expect(screen.getByRole('heading', { name: SD15 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: SDXL })).toBeTruthy();
+
+    // The base-model card leads, and the checkpoints follow by count then name.
+    expect(cardTitlesIn(groupFor(SD15))).toEqual([SD15, 'dreamshaper_8', 'realisticVision_40B']);
+    expect(cardTitlesIn(groupFor(SDXL))).toEqual([SDXL, 'juggernautXL_v9.safetensors', 'ponyDiffusionV6XL']);
+
+    const firstInGroup = groupFor(SDXL).querySelectorAll('button')[0] as HTMLButtonElement;
+    expect(firstInGroup.querySelector('p')?.getAttribute('title')).toBe(SDXL);
+    expect(isBaseModelCard(firstInGroup)).toBe(true);
+  });
+
+  it('omits the base-model card when a group holds only one checkpoint', async () => {
+    seed(); // One checkpoint each for SD 1.5 and SDXL 1.0.
+    await load(entries());
+
+    renderView();
+    fireEvent.click(groupToggle());
+
+    // The headings still name the base models...
+    expect(screen.getByRole('heading', { name: SD15 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: SDXL })).toBeTruthy();
+    // ...but each group is just its single checkpoint card; the heading
+    // already says what the base model card would repeat.
+    expect(cardTitlesIn(groupFor(SD15))).toEqual(['dreamshaper_8']);
+    expect(cardTitlesIn(groupFor(SDXL))).toEqual(['juggernautXL_v9.safetensors']);
+  });
+
+  it('keeps unresolved checkpoints and the no-model card in a trailing unknown group', async () => {
+    const mystery = image('mystery', { models: ['mystery_ckpt'], lastModified: 500 });
+    seed([HASHED, NAMED, BARE, mystery]);
+    await load(entries());
+
+    renderView();
+    fireEvent.click(groupToggle());
+
+    expect(cardTitlesIn(groupFor('Unknown base model'))).toEqual(['(no model)', 'mystery_ckpt']);
+
+    // It is pinned after every resolved group.
+    const labels = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+    expect(labels).toEqual([SD15, SDXL, 'Unknown base model']);
+  });
+
+  it('splits a checkpoint used by two base models between their groups', async () => {
+    // Same checkpoint name, two files whose hashes resolve to different
+    // architectures. Each group's card must show only that group's images.
+    const sd15Image = image('split-sd15', {
+      models: ['shared_ck'],
+      metadata: { normalizedMetadata: { model_hash: '6ce0161689' } } as any,
+    });
+    const sdxlImage = image('split-sdxl', {
+      models: ['shared_ck'],
+      metadata: { normalizedMetadata: { model_hash: 'abcd123456' } } as any,
+    });
+    seed([sd15Image, sdxlImage]);
+    await load({
+      [AUTOV2_KEY]: { baseModel: SD15 },
+      'autov2:abcd123456': { baseModel: SDXL },
+    });
+
+    renderView();
+    fireEvent.click(groupToggle());
+
+    const cardIn = (label: string) =>
+      groupFor(label).querySelector('p[title="shared_ck"]')?.closest('button') as HTMLButtonElement;
+
+    // One checkpoint each, so the base-model card steps aside for the heading.
+    expect(cardTitlesIn(groupFor(SD15))).toEqual(['shared_ck']);
+    expect(cardTitlesIn(groupFor(SDXL))).toEqual(['shared_ck']);
+    // One image each — not the library-wide total of two.
+    expect(cardIn(SD15).textContent).toContain('1 image');
+    expect(cardIn(SDXL).textContent).toContain('1 image');
+  });
+
+  it('returns to the flat grid when unchecked and remembers the choice', async () => {
+    seed();
+    await load(entries());
+
+    renderView();
+    fireEvent.click(groupToggle());
+    expect(useSettingsStore.getState().modelViewGroupByBaseModel).toBe(true);
+
+    fireEvent.click(groupToggle());
+
+    expect(useSettingsStore.getState().modelViewGroupByBaseModel).toBe(false);
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(cardFor(SD15)).toBeTruthy();
+    expect(cardFor('juggernautXL_v9.safetensors')).toBeTruthy();
   });
 });

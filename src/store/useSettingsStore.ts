@@ -124,6 +124,10 @@ interface SettingsState {
    *  a grid card. Ships ON, but every preview reads the whole media file, so
    *  this is the switch that turns the behaviour off entirely. */
   autoplayVideoPreviews: boolean;
+  /** Models tab: group the cards under the base model their images resolve to,
+   *  with that base model's card leading each group. Off by default so the tab
+   *  keeps its flat, count-ranked grid until the user opts in. */
+  modelViewGroupByBaseModel: boolean;
   /** Compare-window layout last used: the overlay wipe or two synchronized
    *  side-by-side panes. Persisted so the next comparison opens the same way. */
   compareViewMode: CompareViewMode;
@@ -188,6 +192,7 @@ interface SettingsState {
   setStackGroupByDimensions: (dimensions: StackGroupByDimension[]) => void;
   setStackHighlightPromptVariations: (value: boolean) => void;
   setAutoplayVideoPreviews: (value: boolean) => void;
+  setModelViewGroupByBaseModel: (value: boolean) => void;
   setSemanticSearchEnabled: (enabled: boolean) => void;
   setSemanticRerankEnabled: (enabled: boolean) => void;
   setAiFeaturesEnabled: (enabled: boolean) => void;
@@ -250,6 +255,7 @@ export const useSettingsStore = create<SettingsState>()(
       stackGroupByDimensions: ['prompt'],
       stackHighlightPromptVariations: true,
       autoplayVideoPreviews: true,
+      modelViewGroupByBaseModel: false,
       compareViewMode: 'overlay',
 
       // Semantic search — premium, opt-in. Off until the user clicks the
@@ -311,6 +317,7 @@ export const useSettingsStore = create<SettingsState>()(
       setStackGroupByDimensions: (dimensions) => set({ stackGroupByDimensions: dimensions }),
       setStackHighlightPromptVariations: (value) => set({ stackHighlightPromptVariations: !!value }),
       setAutoplayVideoPreviews: (value) => set({ autoplayVideoPreviews: !!value }),
+      setModelViewGroupByBaseModel: (value) => set({ modelViewGroupByBaseModel: !!value }),
       setSemanticSearchEnabled: (enabled) => set({ isSemanticSearchEnabled: enabled }),
       setSemanticRerankEnabled: (enabled) => set({ semanticRerankEnabled: enabled }),
       setAiFeaturesEnabled: (enabled) => set({ aiFeaturesEnabled: enabled }),
@@ -353,6 +360,7 @@ export const useSettingsStore = create<SettingsState>()(
         indexingConcurrency: defaultIndexingConcurrency,
         disableThumbnails: false,
         autoplayVideoPreviews: true,
+        modelViewGroupByBaseModel: false,
         globalAutoWatch: true,
         sensitiveTags: ['nsfw', 'private', 'hidden'],
         blurSensitiveImages: true,
@@ -475,6 +483,13 @@ export const useSettingsStore = create<SettingsState>()(
         // reason: a user who turned hover previews off must stay off.
         if (state && typeof state.autoplayVideoPreviews !== 'boolean') {
           state.autoplayVideoPreviews = true;
+        }
+
+        // New view preference (ships after users exist). Off is the
+        // established layout, so a settings record without the field keeps
+        // the flat grid; a `typeof` check lets an explicit `true` survive.
+        if (state && typeof state.modelViewGroupByBaseModel !== 'boolean') {
+          state.modelViewGroupByBaseModel = false;
         }
 
         // Shipped after users existed; the wipe is the established compare

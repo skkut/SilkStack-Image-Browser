@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Group the Models tab by base model** — a **Group by base model** checkbox in the footer (before the file-name toggle) splits the cards into labelled sections (SDXL 1.0, SD 1.5, …), so an architecture and the checkpoints built on it read as one unit. A group's own base-model card leads it when there is more than one checkpoint underneath; with only one, the heading already names the base model and the card steps aside. Checkpoints the lookup cannot answer, and images with no model, collect in a final **Unknown base model** section instead of disappearing. The choice is remembered across restarts.
+
 ### Fixed
 
 - **Starring and deleting in the viewer now say so on screen** — pressing **S** with the metadata panel collapsed no longer changes an image's favourite state silently: the viewer raises the same notification card the main window uses, in the same top-right corner, green for **Added to favorites** and red for **Removed from favorites**. Deleting shows a red notice naming the file that was removed, since the viewer has already moved on to the next image. Each notice slides in, can be dismissed with its **×**, and fades after three seconds; it works in popped-out viewer windows too and is announced to screen readers.
