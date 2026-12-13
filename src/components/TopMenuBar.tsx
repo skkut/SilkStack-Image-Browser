@@ -5,7 +5,7 @@ import { FolderSync, FolderX, Settings, Sparkles, Ban, ChevronDown, RefreshCw } 
 import { useAiFeaturesEnabled, useAiMasterEnabled, useAiModelFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { SortOrder, type SettingsTab } from '../types';
+import { SortOrder, type SettingsTab, type LibraryView } from '../types';
 
 interface TopMenuBarProps {
     onOpenSettings: (tab?: SettingsTab) => void;
@@ -13,8 +13,8 @@ interface TopMenuBarProps {
     onToggleView: () => void;
     onUndo?: () => void;
     hasUndo?: boolean;
-    activeView?: 'library' | 'smart' | 'albums' | 'model';
-    onLibraryViewChange?: (view: 'library' | 'smart' | 'albums' | 'model') => void;
+    activeView?: LibraryView;
+    onLibraryViewChange?: (view: LibraryView) => void;
     searchQuery: string;
     setSearchQuery: (query: string) => void;
     isSidebarCollapsed?: boolean;
@@ -26,14 +26,20 @@ interface TopMenuBarProps {
     onReshuffle?: () => void;
     /** True while semantic hits are on screen — shows the "Relevance" option. */
     semanticActive?: boolean;
+    /**
+     * True while a Lens detail is open. Relevance is meaningful only there —
+     * each matched photo carries a similarity score, like semantic results.
+     */
+    lensDetailOpen?: boolean;
 }
 
-/** The main views, in display order. `premium` tabs (Stacks, Albums) are
- *  filtered out at render time unless a valid license is active. */
+/** The main views, in display order. `premium` tabs (Stacks, Albums, Lenses)
+ *  are filtered out at render time unless a valid license is active. */
 const VIEW_TABS = [
     { id: 'library', label: 'Library', premium: false },
     { id: 'smart', label: 'Stacks', premium: true },
     { id: 'albums', label: 'Albums', premium: true },
+    { id: 'lenses', label: 'Lenses', premium: true },
     { id: 'model', label: 'Models', premium: false },
 ] as const;
 
@@ -64,7 +70,8 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
     sortOrder = 'date-desc',
     onSortOrderChange,
     onReshuffle,
-    semanticActive = false
+    semanticActive = false,
+    lensDetailOpen = false
 }) => {
     // Runtime gate: the Stacks view tab requires premium license
     const aiFeaturesEnabled = useAiFeaturesEnabled();
@@ -91,6 +98,10 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
     // their own layouts whatever viewMode says, and keep the header control.
     const viewMode = useSettingsStore((state) => state.viewMode);
     const sortDisabled = activeView === 'library' && viewMode === 'list';
+    // Albums and Lenses are curated collections: the library's semantic
+    // ranking does not apply inside them, and their own Relevance sort (Lens
+    // detail only) is driven by stored match scores instead.
+    const isCollectionView = activeView === 'albums' || activeView === 'lenses';
 
     // Master AI-features toggle: when off, no model may load into VRAM.
     // The button is premium-only chrome (license-gated below); the raw pref
@@ -101,16 +112,14 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
     const handleToggleSemantic = () => {
         if (semanticMode === 'semantic') {
-            // OFF: switch the feature itself off — the persisted pref flip
-            // clears the hits via useImageStore's settings subscription, and
-            // nothing embeds in the background while it stays off.
+            // OFF: switch RANKING off. Semantic INDEXING is unconditional
+            // under the AI model-feature gate (it feeds search, vector
+            // stacking and Lenses), so this must not stop background work.
             setSemanticSearchEnabled(false);
             setSemanticMode('off');
         } else {
-            // ON: the pref flip is what starts the Δ-index build (same
-            // subscription; idempotent, so a re-enable only embeds what
-            // changed), then the mode flip re-runs the current query against
-            // whatever is already embedded.
+            // ON: the persisted pref records the user's ranking choice; the
+            // mode flip re-runs the current query against the index.
             setSemanticSearchEnabled(true);
             setSemanticMode('semantic');
         }
@@ -198,8 +207,8 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                         <SearchBar
                             value={searchQuery}
                             onChange={setSearchQuery}
-                            semanticAvailable={semanticAvailable && activeView !== 'albums'}
-                            semanticMode={activeView === 'albums' ? 'off' : semanticMode}
+                            semanticAvailable={semanticAvailable && !isCollectionView}
+                            semanticMode={isCollectionView ? 'off' : semanticMode}
                             semanticStatus={semanticSearchStatus}
                             onToggleSemantic={handleToggleSemantic}
                         />
@@ -226,7 +235,9 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                             <select
                                 id="topbar-sort"
                                 value={
-                                    activeView === 'albums' && sortOrder === 'relevance'
+                                    (activeView === 'albums' ||
+                                        (activeView === 'lenses' && !lensDetailOpen)) &&
+                                    sortOrder === 'relevance'
                                         ? 'date-desc'
                                         : sortOrder
                                 }
@@ -238,7 +249,10 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                                         : 'cursor-pointer hover:bg-gray-800/70'
                                 }`}
                             >
-                                {semanticActive && activeView !== 'albums' && <option value="relevance">Relevance</option>}
+                                {((semanticActive && !isCollectionView) ||
+                                    (activeView === 'lenses' && lensDetailOpen)) && (
+                                    <option value="relevance">Relevance</option>
+                                )}
                                 <option value="date-desc">Newest First</option>
                                 <option value="date-asc">Oldest First</option>
                                 <option value="asc">A-Z</option>

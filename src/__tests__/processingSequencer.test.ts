@@ -974,10 +974,10 @@ describe('license arrival — kicks the AI pipeline in order', () => {
     useSettingsStore.getState().setSortOrder('desc');
   };
 
-  it('starts auto-tagging even with semantic search switched off', async () => {
-    // The master toggle is the user's switch on the wall; they never turned
-    // semantic search on. Activation must still start the enrichment pass —
-    // the bare semantic index this path used to call is a no-op for them.
+  it('starts auto-tagging and then indexes even with semantic ranking switched off', async () => {
+    // The master toggle is the user's switch on the wall; the search-bar
+    // sparkles only toggles RANKING. Activation must still run enrichment AND
+    // the semantic index (which feeds vector stacking and Lenses).
     const img = createImage({ id: 'imgA', name: 'red fox.png', directoryId: 'dir1', prompt: 'a red fox' });
     useImageStore.setState({
       images: [img],
@@ -990,17 +990,17 @@ describe('license arrival — kicks the AI pipeline in order', () => {
 
     licenseArrives();
 
-    // Lexical branch: the enrichment phase opens; semantic stays out.
+    // Enrichment starts first; the semantic pass comes after it.
     await vi.waitFor(() => { expect(FakeTaggingWorker.lastInstance).toBeTruthy(); });
     expect(coordinatorMock.indexImages).not.toHaveBeenCalled();
 
     completeRun(FakeTaggingWorker.lastInstance!, { imgA: [{ tag: 'fox', sourceType: 'prompt' }] });
     await processingQueue.waitForIdle();
-    expect(coordinatorMock.indexImages).not.toHaveBeenCalled();
+    // Indexing is unconditional now — the pref no longer gates it.
+    expect(coordinatorMock.indexImages).toHaveBeenCalledTimes(1);
     expect(useImageStore.getState().annotations.get('imgA')?.autoTags).toContain('fox');
 
-    // Restore: pref back on while the gate mock is still closed (the restore
-    // is inert), then reopen the gate for any later file order.
+    // Restore for later file order.
     useSettingsStore.setState({ isSemanticSearchEnabled: true });
     await processingQueue.waitForIdle();
     featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(true);

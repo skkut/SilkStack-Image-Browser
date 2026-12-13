@@ -546,7 +546,7 @@ describe('SettingsModal semantic section (Phase 6)', () => {
     expect(screen.queryByTestId('semantic-toggle-checkbox')).toBeNull();
   });
 
-  it('Re-index is disabled while semantic search is off, and calls semanticIndexImages({ force: true }) when on', () => {
+  it('Re-index is available regardless of the ranking toggle, and calls semanticIndexImages({ force: true })', () => {
     setElectronAPI();
     stampPremium();
     // Spy BEFORE render: zustand replaces the state object on every set(),
@@ -557,13 +557,9 @@ describe('SettingsModal semantic section (Phase 6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI Intelligence' }));
 
     const button = screen.getByText('Re-index library') as HTMLButtonElement;
-    // Pref off (never switched on from the sparkles) — the action is
-    // pref-gated, so the lever must say so rather than no-op silently.
-    expect(button.disabled).toBe(true);
-
-    act(() => {
-      useSettingsStore.setState({ isSemanticSearchEnabled: true });
-    });
+    // INDEXING is unconditional under the AI model-feature gate. The
+    // sparkles pref only controls ranking, so it must not disable the lever.
+    expect(useSettingsStore.getState().isSemanticSearchEnabled).toBe(false);
     expect(button.disabled).toBe(false);
 
     fireEvent.click(button);

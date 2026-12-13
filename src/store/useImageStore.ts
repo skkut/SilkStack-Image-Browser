@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { IndexedImage, Directory, ThumbnailStatus, ImageAnnotations, TagInfo, AutoTag, LibraryStackContext, SortOrder, EphemeralSortOrder, ImageRelocationMove } from '../types';
+import { IndexedImage, Directory, ThumbnailStatus, ImageAnnotations, TagInfo, AutoTag, LibraryStackContext, SortOrder, EphemeralSortOrder, ImageRelocationMove, LibraryView } from '../types';
 import { loadSelectedFolders, saveSelectedFolders, loadExcludedFolders, saveExcludedFolders } from '../services/folderSelectionStorage';
 import { loadFolderPreferences, saveFolderPreference, deleteFolderPreference, FolderPreference } from '../services/folderPreferencesStorage';
 import {
@@ -369,6 +369,187 @@ const getSemanticCoordinator = async (): Promise<SemanticSearchCoordinator> => {
     return __semanticCoordinator;
 };
 
+// ── Lens matching bridge (premium module, separate from Albums) ───────
+// The Lens implementation lives in ai-intelligence (its own IndexedDB,
+// matcher and view). The app owns the ONE semantic coordinator, so it lends
+// the module the query-space embedding it cannot create for itself.
+
+interface LensMatchingContextShape {
+    embeddingModelId?: string;
+    imageRefs: Map<string, { id: string; name?: string; directoryId?: string }>;
+    embedQueryTexts: (texts: string[]) => Promise<{
+        vectors: Float32Array[];
+        modelId: string;
+        dimension: number;
+    }>;
+}
+
+interface LensModuleShape {
+    refreshLens?: (lensId: string, context: LensMatchingContextShape) => Promise<void>;
+    ensureLensConceptVectors?: (
+        context: LensMatchingContextShape,
+        options?: { fullMatch?: boolean },
+    ) => Promise<void>;
+    matchLensesForImageIds?: (
+        imageIds: string[],
+        context: LensMatchingContextShape,
+    ) => Promise<void>;
+    rekeyLensItems?: (moves: ImageRelocationMove[]) => Promise<void>;
+    removeImagesFromLenses?: (imageIds: string[]) => Promise<void>;
+}
+
+const LENS_PRESENCE_STORAGE_KEY = 'silkstack-lenses-exist';
+
+/**
+ * Cheap gate before dynamic-importing the premium module in the indexing /
+ * relocation paths. The key is set by the Lenses storage when a Lens exists
+ * and cleared when the last one is deleted; libraries without Lenses never
+ * pay the import cost.
+ */
+function lensesMayExist(): boolean {
+    try {
+        return localStorage.getItem(LENS_PRESENCE_STORAGE_KEY) === '1';
+    } catch {
+        // Storage unavailable — try the module rather than silently skipping.
+        return true;
+    }
+}
+
+async function loadLensModule(): Promise<LensModuleShape | null> {
+    if (!import.meta.env.VITE_AI_FEATURES_AVAILABLE) return null;
+    if (!lensesMayExist()) return null;
+    try {
+        return (await import('@ai-images-browser/ai-intelligence')) as unknown as LensModuleShape;
+    } catch (error) {
+        console.warn('[Lenses] ai-intelligence module unavailable:', error);
+        return null;
+    }
+}
+
+/**
+ * Mock/test namespaces are proxies that THROW when a newer export is read.
+ * Property access must therefore be guarded, not just truthiness-checked.
+ */
+function lensModuleExport<K extends keyof LensModuleShape>(
+    module: LensModuleShape,
+    key: K,
+): LensModuleShape[K] | undefined {
+    try {
+        return module[key];
+    } catch {
+        return undefined;
+    }
+}
+
+/** Snapshot image refs for matching — the full library, or just the chunk. */
+function buildLensImageRefs(
+    imageIds?: Iterable<string>,
+): Map<string, { id: string; name?: string; directoryId?: string }> {
+    const images = useImageStore.getState().images;
+    const wanted = imageIds ? new Set(imageIds) : null;
+    const refs = new Map<string, { id: string; name?: string; directoryId?: string }>();
+    for (const image of images) {
+        if (wanted && !wanted.has(image.id)) continue;
+        refs.set(image.id, {
+            id: image.id,
+            name: image.name,
+            directoryId: image.directoryId,
+        });
+    }
+    return refs;
+}
+
+async function buildLensMatchingContext(
+    imageIds?: Iterable<string>,
+): Promise<{ module: LensModuleShape; context: LensMatchingContextShape } | null> {
+    const module = await loadLensModule();
+    if (!module) return null;
+    const coordinator = await getSemanticCoordinator();
+    return {
+        module,
+        context: {
+            embeddingModelId: useSettingsStore.getState().aiEmbeddingModel || undefined,
+            imageRefs: buildLensImageRefs(imageIds),
+            embedQueryTexts: (texts) => coordinator.embedQueryTexts(texts),
+        },
+    };
+}
+
+/**
+ * Recompute ONE Lens from the current semantic index (creation, concept /
+ * strength edit, manual Recompute). Errors propagate to the caller so the
+ * Lenses view can show them.
+ */
+export async function refreshLensMatches(lensId: string): Promise<void> {
+    // Matching needs a model load, so the master AI toggle (and license) must
+    // be on. The Lenses view defers in this state; this guard catches any
+    // other caller and gives an actionable message.
+    if (!isAiModelFeaturesEnabled()) {
+        throw new Error('AI features are off. Turn on AI features to compute matches.');
+    }
+    const built = await buildLensMatchingContext();
+    if (!built) return;
+    const refresh = lensModuleExport(built.module, 'refreshLens');
+    if (!refresh) return;
+    await refresh(lensId, built.context);
+}
+
+/** Preserve Lens membership across in-app moves/renames. */
+function syncLensesAfterRelocation(moves: ImageRelocationMove[]): void {
+    if (!import.meta.env.VITE_AI_FEATURES_AVAILABLE || moves.length === 0) return;
+    void loadLensModule()
+        .then((module) => {
+            if (!module) return;
+            const rekey = lensModuleExport(module, 'rekeyLensItems');
+            return rekey?.(moves);
+        })
+        .catch((error) => {
+            console.warn('[Relocation] Failed to re-key Lens membership:', error);
+        });
+}
+
+/** Drop deleted images from every Lens (alongside vector cleanup). */
+function syncLensesAfterDeletion(imageIds: Iterable<string>): void {
+    const ids = Array.from(imageIds);
+    if (!import.meta.env.VITE_AI_FEATURES_AVAILABLE || ids.length === 0) return;
+    void loadLensModule()
+        .then((module) => {
+            if (!module) return;
+            const remove = lensModuleExport(module, 'removeImagesFromLenses');
+            return remove?.(ids);
+        })
+        .catch((error) => {
+            console.warn('[Lenses] Failed to remove deleted images from Lenses:', error);
+        });
+}
+
+/**
+ * Re-embed concept vectors that belong to a different model/version before a
+ * semantic index run. `fullMatch: false` during a forced re-index — the index
+ * is being rebuilt chunk by chunk, so the chunk matcher repopulates members.
+ */
+async function ensureLensesReadyForIndexRun(force: boolean): Promise<void> {
+    const built = await buildLensMatchingContext();
+    if (!built) return;
+    const ensure = lensModuleExport(built.module, 'ensureLensConceptVectors');
+    if (!ensure) return;
+    await ensure(built.context, { fullMatch: !force });
+}
+
+/**
+ * Evaluate one freshly indexed chunk against every Lens with a current
+ * concept vector. Fail-soft: indexing must never fail because Lens matching
+ * did.
+ */
+async function matchLensesForIndexedChunk(imageIds: string[]): Promise<void> {
+    if (imageIds.length === 0) return;
+    const built = await buildLensMatchingContext(imageIds);
+    if (!built) return;
+    const match = lensModuleExport(built.module, 'matchLensesForImageIds');
+    if (!match) return;
+    await match(imageIds, built.context);
+}
+
 // ── One-time prompt-cache warm-up (upgrade path) ─────────────────────
 // Runs once per PROMPT_CACHE_WARMUP_VERSION, on the first pipeline round
 // after the cache database is created/upgraded. Module-scoped so concurrent
@@ -497,8 +678,13 @@ export async function warmPromptCacheFromLibrary(): Promise<void> {
  * knob (tests force small chunks).
  */
 export async function runSemanticIndexNow(options?: { force?: boolean; chunkSize?: number }): Promise<void> {
-    if (!isSemanticSearchEnabled()) {
-        console.log('[SemanticIndex] Semantic search disabled — skipping');
+    // Semantic INDEXING is unconditional whenever AI model features are
+    // available — it feeds semantic search, vector stacking AND Lenses. The
+    // search-bar sparkles only toggles whether results are RANKED
+    // semantically; it must not stop the index (and therefore Lens matching)
+    // from running.
+    if (!isAiModelFeaturesEnabled()) {
+        console.log('[SemanticIndex] AI model features disabled — skipping');
         return;
     }
 
@@ -541,6 +727,18 @@ export async function runSemanticIndexNow(options?: { force?: boolean; chunkSize
                     synonyms: img.synonymTags ?? [],
                 };
             });
+        // Lens concept vectors live in the same space as the index. A model
+        // switch (or a concept embedded before the feature was ready) leaves
+        // them stale; re-embed before matching any chunks. This also repairs
+        // a Lens left pending by an interrupted concept/strength edit, so it
+        // runs even when no image needs embedding. No Lenses → the module is
+        // never imported (cheap presence-marker check).
+        try {
+            await ensureLensesReadyForIndexRun(force);
+        } catch (error) {
+            // Fail-soft: indexing continues; the Lenses view can recompute.
+            console.warn('[SemanticIndex] Lens concept preparation failed:', error);
+        }
         if (payload.length === 0) {
             // Every image is already stamped — skip the coordinator entirely
             // (Δ-only would also skip them, but only after a module round-trip).
@@ -588,6 +786,17 @@ export async function runSemanticIndexNow(options?: { force?: boolean; chunkSize
                     for (const a of stamped) newAnnotations.set(a.imageId, a);
                     return { ...state, annotations: newAnnotations };
                 });
+            }
+
+            // Lens matching is part of the semantic index pipeline: every
+            // image that just got (or refreshed) a vector is re-evaluated
+            // against all Lenses. Vectors are persisted by indexImages before
+            // it resolves, so this also covers cache-served chunks without
+            // starting the embedding model. Fail-soft — indexing wins.
+            try {
+                await matchLensesForIndexedChunk(chunk.map((img) => img.id));
+            } catch (error) {
+                console.warn('[SemanticIndex] Lens matching failed for this chunk:', error);
             }
         }
     } catch (error) {
@@ -956,7 +1165,13 @@ interface ImageState {
   scanSubfolders: boolean;
   libraryStackContext: LibraryStackContext | null;  // For Back to Stacks navigation (ID-based, preserves search bar)
   isFullscreenMode: boolean;
-  activeView: 'library' | 'smart' | 'albums' | 'model';
+  activeView: LibraryView;
+  /**
+   * The Lens detail currently open in the Lenses tab (null = overview or
+   * another tab). Ephemeral, never persisted. The top bar uses it to show the
+   * Relevance sort only while a Lens's photos are on screen.
+   */
+  openLensId: string | null;
 
 
 
@@ -1365,7 +1580,8 @@ interface ImageState {
   // Scroll Positions
   folderScrollPositions: Record<string, number>;
   setFolderScrollPosition: (key: string, position: number) => void;
-  setActiveView: (view: 'library' | 'smart' | 'albums' | 'model') => void;
+  setActiveView: (view: LibraryView) => void;
+  setOpenLensId: (lensId: string | null) => void;
 
   // Reset Actions
   resetState: () => void;
@@ -1514,6 +1730,8 @@ export const useImageStore = create<ImageState>((set, get) => {
         void getSemanticCoordinator()
             .then((coordinator) => coordinator.removeImages(Array.from(ids)))
             .catch((error) => console.warn('[Stacks] Failed to remove vectors for deleted images:', error));
+        // Lenses are derived from the index; drop the deleted ids' rows too.
+        syncLensesAfterDeletion(ids);
         return changed ? { ...state, annotations: newAnnotations } : state;
     };
 
@@ -2369,6 +2587,7 @@ export const useImageStore = create<ImageState>((set, get) => {
         scanSubfolders: localStorage.getItem('image-metahub-scan-subfolders') !== 'false', // Default to true
         libraryStackContext: null,
         activeView: 'library',
+        openLensId: null,
         isFullscreenMode: false,
 
         // Annotations initial values
@@ -2994,6 +3213,7 @@ export const useImageStore = create<ImageState>((set, get) => {
                 await rekeyAnnotations(moves);
                 await rekeyImageVectors(moves);
                 syncAlbumsAfterRelocation(moves);
+                syncLensesAfterRelocation(moves);
                 // Persist the un-stamp as well as setting it in memory: if the
                 // app closes before the follow-up round, the surviving DB
                 // record must still carry the open gate (a stamped record with
@@ -4993,6 +5213,15 @@ export const useImageStore = create<ImageState>((set, get) => {
         })),
 
         setActiveView: (view) => set(state => {
+            // Reactive detail state belongs to the Lenses tab only. Entering
+            // the tab starts on the overview; re-clicking the active tab keeps
+            // the open Lens; leaving it clears the flag so the top bar stops
+            // offering Relevance.
+            const openLensId =
+                view === 'lenses' && state.activeView === 'lenses'
+                    ? state.openLensId
+                    : null;
+
             // 'stack-desc'/'stack-asc' exist only in the Stacks view, so
             // leaving it restores the durable settings sort — otherwise the
             // shared sort box would show a value the next view's option list
@@ -5010,11 +5239,14 @@ export const useImageStore = create<ImageState>((set, get) => {
                 return {
                     ...filterAndSort({ ...state, sortOrder: restored }),
                     activeView: view,
+                    openLensId,
                     sortOrder: restored,
                 };
             }
-            return { activeView: view };
+            return { activeView: view, openLensId };
         }),
+
+        setOpenLensId: (lensId) => set({ openLensId: lensId }),
 
         resetState: () => {
             try {

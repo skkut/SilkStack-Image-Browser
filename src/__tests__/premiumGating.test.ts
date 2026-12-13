@@ -230,13 +230,15 @@ describe('premium gating — license off', () => {
 });
 
 describe('premium gating — license on', () => {
-  it('semantic indexing still respects the user toggle when premium is on', async () => {
+  it('semantic indexing runs even when search ranking is toggled off', async () => {
     twoImages();
-    featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(false); // toggle off
+    featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(false); // ranking off
 
     await useImageStore.getState().semanticIndexImages();
 
-    expect(coordinatorMock.indexImages).not.toHaveBeenCalled();
+    // Indexing is unconditional under the AI model-feature gate; the pref
+    // only chooses whether results are ranked semantically.
+    expect(coordinatorMock.indexImages).toHaveBeenCalledTimes(1);
   });
 
   it('stacking runs with a license (sanity — the gate must not over-block)', async () => {

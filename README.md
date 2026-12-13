@@ -25,6 +25,7 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 - **Removable drives** - add folders from USB drives, SD cards or mounted encrypted drives; they remain invisible when unmounted and are restored automatically when the drive is reconnected.
 - **Drag & Drop to ComfyUI** - drag an image onto ComfyUI to load its prompt and workflow.
 - **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid.
+- **Lenses (premium)** - automatic concept collections: each Lens watches for a concept across the semantic index, and photos join as they are indexed.
 - **Image Compare (premium)** - overlay two same-shaped renders in their own window and wipe between them with a hover slider.
 - **AI features (premium)** - [semantic search](#semantic-search---search-by-meaning), [AI auto-tagging](#ai-auto-tagging) and [similarity stacks](#similarity-stacks--prompt-variation-highlighting), all running **fully locally** on your own GPU.
 - **…and plenty of usable features** - just try it out 😉.
@@ -104,6 +105,19 @@ The **Albums** tab is for the collections search cannot make for you: the handfu
 - **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
 - **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding and are hidden from the album until the drive is back — the membership itself is never dropped.
 - Albums are stored **locally**, survive restarts, and follow in-app moves and renames. No model is loaded for this feature - it runs entirely on your machine.
+
+### Lenses - automatic concept collections
+
+The **Lenses** tab is for collections that follow a concept rather than a hand-picked list. A Lens is defined by a name and a free-text concept such as `neon-lit cyberpunk city`, `golden hour portrait` or `snowy mountain landscape`; the app matches it against the same local semantic index that powers search.
+
+- **Matching runs on text, not pixels.** A Lens reads each photo's prompt, tags and AI auto-tags, so a descriptive prompt or auto-tagging gives the richest results.
+- **Three strengths**: **Precise** keeps only strong matches, **Balanced** uses the model's calibrated threshold, and **Broad** takes more photos.
+- **Automatic membership.** Existing photos are matched when the Lens is created; new photos join as they finish semantic indexing, and a re-indexed photo is checked again, so a changed prompt can add or remove it. There is no manual add or remove.
+- **Created while AI is off?** The Lens is still saved and shows **Waiting for AI features**; matching runs automatically once AI features are switched on.
+- **Relevance sort.** Open a Lens and choose **Relevance** in the top bar to order its photos by match score; the usual name/date/random orders are there too.
+- **Edit the concept or strength** to re-match, or use **Recompute** to refresh on demand. **Delete** removes only the Lens and its list — image files stay on disk.
+- **Separate from Albums.** Lenses use their own local database, their own tab, and never change album membership.
+- Everything stays **local and private**; concept text is stored on your machine and is never sent anywhere.
 
 ### Image Compare - wipe between two renders
 

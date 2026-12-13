@@ -66,6 +66,8 @@ interface SettingsState {
      *  separate value keeps resizing album cards from moving the library
      *  grid (the album detail grid follows this too). */
     albums: number;
+    /** The Lenses tab's own bucket (cards and the open Lens's grid). */
+    lenses: number;
   };
 
   viewMode: 'grid' | 'list';
@@ -162,7 +164,7 @@ interface SettingsState {
   setImageSize: (size: number) => void;
   /** Remember the compare-window layout for the next window. */
   setCompareViewMode: (mode: CompareViewMode) => void;
-  setViewZoomLevel: (view: 'library' | 'smart' | 'model' | 'albums', size: number) => void;
+  setViewZoomLevel: (view: 'library' | 'smart' | 'model' | 'albums' | 'lenses', size: number) => void;
 
   toggleViewMode: () => void;
   updateKeybinding: (scope: string, action: string, keybinding: string) => void;
@@ -221,8 +223,9 @@ export const useSettingsStore = create<SettingsState>()(
         smart: 320,
         model: 320,
         albums: 320,
+        lenses: 320,
       },
-    
+
       viewMode: 'grid',
       keymap: getDefaultKeymap(),
       indexingConcurrency: defaultIndexingConcurrency,
@@ -353,8 +356,9 @@ export const useSettingsStore = create<SettingsState>()(
           smart: 320,
           model: 320,
           albums: 320,
+          lenses: 320,
         },
-      
+
         viewMode: 'grid',
         keymap: getDefaultKeymap(),
         indexingConcurrency: defaultIndexingConcurrency,
@@ -412,8 +416,8 @@ export const useSettingsStore = create<SettingsState>()(
         // The Albums zoom bucket shipped after users existed. Persist merges
         // shallowly, so a stored `viewZoomLevels` replaces the whole default
         // object — the missing key would be `undefined` at every read site.
-        // Normalise all four buckets here instead of leaning on `??` in the
-        // slider, the wrapper and the album view.
+        // Normalise every bucket here instead of leaning on `??` in the
+        // slider, the wrappers and the views.
         if (state) {
           const levels = state.viewZoomLevels as
             | Partial<SettingsState['viewZoomLevels']>
@@ -423,6 +427,7 @@ export const useSettingsStore = create<SettingsState>()(
             smart: typeof levels?.smart === 'number' ? levels.smart : 320,
             model: typeof levels?.model === 'number' ? levels.model : 320,
             albums: typeof levels?.albums === 'number' ? levels.albums : 320,
+            lenses: typeof levels?.lenses === 'number' ? levels.lenses : 320,
           };
         }
 

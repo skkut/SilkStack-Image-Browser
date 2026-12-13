@@ -26,6 +26,7 @@ import CommandPalette from './components/CommandPalette';
 import HotkeyHelp from './components/HotkeyHelp';
 import Stacks from './components/SmartLibrary';
 import AlbumsViewWrapper from './components/AlbumsViewWrapper';
+import LensesViewWrapper from './components/LensesViewWrapper';
 import AddToAlbumDialogWrapper from './components/AddToAlbumDialogWrapper';
 import { ModelView } from './components/ModelView';
 import GridToolbar from './components/GridToolbar';
@@ -184,6 +185,7 @@ export default function App() {
   const cleanupInvalidImages = useImageStore((state) => state.cleanupInvalidImages);
   const activeView = useImageStore((state) => state.activeView);
   const setActiveView = useImageStore((state) => state.setActiveView);
+  const openLensId = useImageStore((state) => state.openLensId);
   const isAutoTagging = useImageStore((state) => state.isAutoTagging);
   const startAutoTagging = useImageStore((state) => state.startAutoTagging);
   const cancelAutoTagging = useImageStore((state) => state.cancelAutoTagging);
@@ -461,7 +463,9 @@ export default function App() {
     const { libraryStackContext, activeView, setLibraryStackContext, setActiveView } =
       useImageStore.getState();
     if (libraryStackContext) setLibraryStackContext(null);
-    if (activeView === 'smart' || activeView === 'albums') setActiveView('library');
+    if (activeView === 'smart' || activeView === 'albums' || activeView === 'lenses') {
+      setActiveView('library');
+    }
     setIsAddToAlbumOpen(false);
   }, [aiFeaturesEnabled]);
 
@@ -1432,7 +1436,7 @@ export default function App() {
           <Sidebar
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={() => setSidebarCollapsed(!isSidebarCollapsed)}
-            filtersDisabled={activeView === 'albums'}
+            filtersDisabled={activeView === 'albums' || activeView === 'lenses'}
             availableModels={availableModels}
             availableBaseModels={availableBaseModels}
             availableLoras={availableLoras}
@@ -1540,6 +1544,10 @@ export default function App() {
                   ) : activeView === 'albums' ? (
                     aiFeaturesEnabled ? (
                       <AlbumsViewWrapper onToast={setSuccess} />
+                    ) : null
+                  ) : activeView === 'lenses' ? (
+                    aiFeaturesEnabled ? (
+                      <LensesViewWrapper onToast={setSuccess} />
                     ) : null
                   ) : activeView === 'model' ? (
                     <ModelView
@@ -1708,6 +1716,7 @@ export default function App() {
         onSortOrderChange={imageStoreSetSortOrder}
         onReshuffle={reshuffle}
         semanticActive={semanticActive}
+        lensDetailOpen={activeView === 'lenses' && !!openLensId}
       />
 
       {/* Right-click context menu (same as the library grid/table/stacks view) */}

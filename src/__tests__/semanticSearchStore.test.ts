@@ -140,6 +140,10 @@ beforeEach(() => {
   // re-set right below.
   coordinatorMock.indexImages.mockReset();
   featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(true);
+  // Semantic INDEXING is unconditional under the AI model-feature gate; the
+  // search pref only selects the vector-clustering branch. Restore the gate
+  // for every test (clearAllMocks keeps implementations).
+  featureAccessMocks.isAiModelFeaturesEnabled.mockReturnValue(true);
   coordinatorMock.ensureInitialized.mockResolvedValue(undefined);
   // Mirrors the module coordinator's Δ-first flow: indexImages initializes
   // on demand (the store no longer calls ensureInitialized directly), so
@@ -887,30 +891,46 @@ describe('semanticIndexImages + pipeline Phase 3', () => {
     for (let i = 1; i < indices.length; i += 1) {
       expect(indices[i]).toBeGreaterThan(indices[i - 1]);
     }
-    if (enabled) {
-      expect(coordinatorMock.ensureInitialized).toHaveBeenCalledTimes(1);
-      expect(coordinatorMock.indexImages).toHaveBeenCalledTimes(1);
-    } else {
-      // Semantic is internally gated off in the lexical branch.
-      expect(coordinatorMock.indexImages).not.toHaveBeenCalled();
-    }
+    // Indexing is unconditional; the pref only decides whether the vector
+    // clustering pass runs. BOTH branches still reach the coordinator's Δ run,
+    // which is what feeds semantic search, vector stacking and Lenses.
+    expect(coordinatorMock.ensureInitialized).toHaveBeenCalledTimes(1);
+    expect(coordinatorMock.indexImages).toHaveBeenCalledTimes(1);
   });
 
-  it('skips semantic indexing silently when the feature is disabled', async () => {
+  it('still indexes when semantic search RANKING is switched off', async () => {
     featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(false);
-    const phases: Array<string | null> = [];
-    const unsub = useImageStore.subscribe((s) => phases.push(s.pipelinePhase));
-    await useImageStore.getState().processPostIndexingPipeline();
-    unsub();
+    // An unstamped image so the Δ run genuinely reaches the coordinator;
+    // "feature off" must not short-circuit indexing any more.
+    const img = createImage({ id: 'imgA', name: 'fox.png', directoryId: 'dir1', prompt: 'a red fox' });
+    useImageStore.setState({
+      images: [img],
+      filteredImages: [img],
+      annotations: new Map([['imgA', {
+        imageId: 'imgA',
+        isFavorite: false,
+        tags: [],
+        autoTags: [],
+        metadataTags: [],
+        isAutoTagged: true,
+        searchTagVersion: 2,
+        stackGroupId: 'sg-imgA',
+        isStackAnalyzed: true,
+        similarityGroupId: 'sim-imgA',
+        isSimilarityAnalyzed: true,
+        addedAt: 1,
+        updatedAt: 1,
+      }]]),
+    });
 
-    expect(coordinatorMock.ensureInitialized).not.toHaveBeenCalled();
-    expect(coordinatorMock.indexImages).not.toHaveBeenCalled();
-    // Pipeline still completes and resets the phase.
-    expect(phases[phases.length - 1]).toBeNull();
+    await useImageStore.getState().processPostIndexingPipeline();
+
+    expect(coordinatorMock.indexImages).toHaveBeenCalledTimes(1);
   });
 
   it('does no premium scanning when the premium gate is closed (dev, no license)', async () => {
     featureAccessMocks.isSemanticSearchEnabled.mockReturnValue(false);
+    featureAccessMocks.isAiModelFeaturesEnabled.mockReturnValue(false);
     const { createStackingEngine } = await import('../services/aiBridge');
     // Real no-license behavior: the bridge factories return null, so the
     // stacking + reconciliation + similarity phases skip (covered

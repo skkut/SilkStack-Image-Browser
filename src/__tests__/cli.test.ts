@@ -11,4 +11,6 @@ test('CLI should show help without arguments', async () => {
 			resolve(undefined);
 		});
 	});
-});
+// Spawning `npx tsx` can exceed the default 5s when the suite is running in
+// parallel; give the child process a realistic budget.
+}, 30_000);

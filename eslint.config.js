@@ -36,7 +36,8 @@ export default tseslint.config(
     }
   },
   {
-    // Ignores files from the linting process
-    ignores: ["node_modules/", "build/", "dist/"]
+    // Ignores files from the linting process. `**/dist/` also covers the
+    // built ai-intelligence package, whose minified bundles are not source.
+    ignores: ["node_modules/", "build/", "dist/", "**/dist/"]
   }
 );

@@ -59,6 +59,19 @@ describe('useSettingsStore albums zoom', () => {
     expect(useSettingsStore.getState().viewZoomLevels.albums).toBe(320);
   });
 
+  it('saves a lenses size without moving the library or albums sizes', async () => {
+    const { useSettingsStore } = await import('../store/useSettingsStore');
+    useSettingsStore.getState().setViewZoomLevel('library', 220);
+    useSettingsStore.getState().setViewZoomLevel('albums', 410);
+
+    useSettingsStore.getState().setViewZoomLevel('lenses', 280);
+
+    const levels = useSettingsStore.getState().viewZoomLevels;
+    expect(levels.lenses).toBe(280);
+    expect(levels.albums).toBe(410);
+    expect(levels.library).toBe(220);
+  });
+
   it('rehydration backfills albums for settings saved before the bucket existed', async () => {
     vi.resetModules();
     // Persist merges shallowly, so this stored object replaces the whole
@@ -78,6 +91,7 @@ describe('useSettingsStore albums zoom', () => {
       smart: 300,
       model: 200,
       albums: 320,
+      lenses: 320,
     });
   });
 

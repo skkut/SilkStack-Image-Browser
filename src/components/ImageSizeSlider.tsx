@@ -13,7 +13,8 @@ const ImageSizeSlider: React.FC = () => {
     if (
       activeView === 'smart' ||
       activeView === 'model' ||
-      activeView === 'albums'
+      activeView === 'albums' ||
+      activeView === 'lenses'
     ) {
       return activeView;
     }

@@ -101,12 +101,14 @@ Phase 2 is deliberately hoisted ahead of the model phases: it is pure string wor
 
 ### Branch-dependent phase order
 
-`isSemanticSearchEnabled()` selects the branch. The vector pass (phase 5) can only run after phase 4 — a prompt vector does not exist until the semantic pass has embedded it — and it may only ADD merges to phase 2's partition, never remove a match.
+`isSemanticSearchEnabled()` (the search-bar ranking preference) selects whether the vector pass runs. **Semantic indexing itself (phase 4) runs in BOTH branches** whenever the AI model features are available — it feeds semantic search, vector stacking and Lenses. The vector pass (phase 5) can only run after phase 4 — a prompt vector does not exist until the semantic pass has embedded it — and it may only ADD merges to phase 2's partition, never remove a match.
 
 ```
-VECTOR branch  (semantic search on):  1 stacking → 2 similarity (lexical) → 3 autoTag → 4 semantic → 5 similarity (vector)
-LEXICAL branch (semantic search off): 1 stacking → 2 similarity (lexical) → 3 autoTag → 4 semantic
+VECTOR branch  (semantic ranking on):  1 stacking → 2 similarity (lexical) → 3 autoTag → 4 semantic → 5 similarity (vector)
+LEXICAL branch (semantic ranking off): 1 stacking → 2 similarity (lexical) → 3 autoTag → 4 semantic
 ```
+
+After each phase-4 chunk is persisted and stamped, Lens matching re-evaluates that chunk against every ready Lens (`matchLensesForImageIds`); this is fail-soft and never blocks the rest of the pipeline.
 
 The Footer's phase labels are per-branch (`VECTOR_PHASE_LABELS` / `LEXICAL_PHASE_LABELS` in [Footer.tsx](src/components/Footer.tsx)) because the denominator differs. `pipelinePhase` uses `'similarity'` for the lexical pass and `'vectorSimilarity'` for the vector one, so the two passes are distinguishable in the label and in tests.
 

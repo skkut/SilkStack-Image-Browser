@@ -13,7 +13,7 @@ import { Directory, type SettingsTab } from '../types';
 import { EMOJI_CATEGORIES } from '../utils/emojiData';
 import { normalizePath } from '../utils/pathUtils';
 import { safeLazy } from '../utils/safeLazy';
-import { useAiFeaturesEnabled, useAiMasterEnabled, computeLicenseStamp } from '../services/aiFeatureAccess';
+import { useAiFeaturesEnabled, useAiMasterEnabled, useAiModelFeaturesEnabled, computeLicenseStamp } from '../services/aiFeatureAccess';
 import type { LicenseProduct } from '../services/licenseService';
 import { classifyGpuDevice, gpuClassLabel, gpuDeviceKey, type AiDevicePreference, type GpuDeviceReport } from '../services/gpuPreference';
 import { fetchMainProcessGpuInfo } from '../services/mainProcessGpu';
@@ -255,10 +255,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [isOpen, aiFeaturesEnabled]);
 
   // Phase 6 (§9): semantic search settings — status line (indexed count /
-  // last error) and Re-index (force → clearIndex + rebuild). The on/off
-  // itself lives on the search bar's sparkles, not here; `isSemanticSearchEnabled`
-  // is only read to disable Re-index while the feature is switched off.
-  const isSemanticSearchEnabled = useSettingsStore((state) => state.isSemanticSearchEnabled);
+  // last error) and Re-index (force → clearIndex + rebuild). The search-bar
+  // sparkles toggles RANKING only; INDEXING is unconditional under the AI
+  // model-feature gate (it feeds search, vector stacking and Lenses).
+  const aiModelFeaturesEnabled = useAiModelFeaturesEnabled();
   const semanticIndexedCount = useImageStore((state) => state.semanticIndexedCount);
   const semanticLastError = useImageStore((state) => state.semanticLastError);
   const semanticIndexProgress = useImageStore((state) => state.semanticIndexProgress);
@@ -904,14 +904,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                           Heavier variants embed more accurately but need more VRAM. {effectiveEmbeddingModel ? 'The index rebuild happens automatically — watch the footer progress.' : ''}
                         </p>
                         {/* The manual rebuild lever, beside the model that
-                            owns the index. Disabled while semantic search is
-                            switched off (the sparkles) — the action is
-                            pref-gated and would otherwise no-op silently. */}
+                            owns the index. Gated on the AI model features
+                            (master ∧ license ∧ module), NOT on the search
+                            ranking toggle — indexing runs regardless of it. */}
                         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
                           <button
                             onClick={handleReindexSemantic}
-                            disabled={semanticIndexProgress !== null || !isSemanticSearchEnabled}
-                            title={isSemanticSearchEnabled ? undefined : 'Switch on semantic search with the sparkles button in the search bar first'}
+                            disabled={semanticIndexProgress !== null || !aiModelFeaturesEnabled}
+                            title={aiModelFeaturesEnabled ? undefined : 'AI model features are disabled — enable them (and a valid license) first'}
                             className="inline-flex items-center gap-2 bg-purple-500/10 text-purple-400 hover:bg-purple-500 hover:text-white border border-purple-500/20 hover:border-purple-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-500/10 disabled:hover:text-purple-400"
                           >
                             <RefreshCw size={16} className={semanticIndexProgress !== null ? 'animate-spin' : ''} />

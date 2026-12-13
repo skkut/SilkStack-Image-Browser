@@ -56,6 +56,17 @@ export interface SemanticIndexResult {
   skipped: number;
 }
 
+/**
+ * Query-space embedding result (Lens concept vectors). Mirrors the module's
+ * QueryEmbedResult; the model/dimension are stored with a Lens so matching
+ * can filter the semantic index to the same vector space.
+ */
+export interface QueryEmbedResult {
+  vectors: Float32Array[];
+  modelId: string;
+  dimension: number;
+}
+
 export interface SemanticSearchStatus {
   ready: boolean;
   indexed: number;
@@ -236,6 +247,11 @@ interface ModuleCoordinator {
   clusterPromptGroups(input: PromptGroupClusteringRequest): Promise<PromptGroupClusteringResult>;
   /** Public embed round-trip (dev-tester prompt comparison) — no persistence. */
   embedTexts(texts: string[]): Promise<Float32Array[]>;
+  /**
+   * Embed Lens concept text the way a search query is embedded (expansion +
+   * Qwen3 instruction + budget cap), returning the vector space identity.
+   */
+  embedQueryTexts(texts: string[]): Promise<QueryEmbedResult>;
   /** Cosine-rank the active DB's prompt vectors against a query (dev-tester search). */
   searchPromptVectors(
     query: string,
@@ -463,6 +479,14 @@ export class SemanticSearchCoordinator {
    */
   embedTexts(texts: string[]): Promise<Float32Array[]> {
     return this.withModule((coordinator) => coordinator.embedTexts(texts));
+  }
+
+  /**
+   * Query-space embedding for Lens concepts — same preprocessing as a
+   * semantic search query, so Lens membership and search hits agree.
+   */
+  embedQueryTexts(texts: string[]): Promise<QueryEmbedResult> {
+    return this.withModule((coordinator) => coordinator.embedQueryTexts(texts));
   }
 
   /**

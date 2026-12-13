@@ -1641,6 +1641,12 @@ export type SortOrder =
   | EphemeralSortOrder;
 
 /**
+ * The top-bar views. `lenses` is the automatic concept collections tab; it is
+ * deliberately NOT an Album — separate storage, no manual membership.
+ */
+export type LibraryView = 'library' | 'smart' | 'albums' | 'lenses' | 'model';
+
+/**
  * The subset that survives a restart. This is the type of
  * useSettingsStore.setSortOrder, so an ephemeral value cannot be persisted
  * through typed code.

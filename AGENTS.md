@@ -94,6 +94,7 @@ See [docs/CLI-TOOLS.md](docs/CLI-TOOLS.md) for every script, flag, and known got
 8. **Subfolder Management**: Ability to exclude specific subfolders from indexing
 9. **Auto-Watch**: Real-time monitoring of output folders during generation
 10. **Base Model Lookup**: Each image's checkpoint is resolved to the architecture it was built on (SD 1.5, SDXL 1.0, Pony, Flux.1 D), cached in an offline table keyed by checkpoint
+11. **Lenses**: automatic concept collections powered by the semantic index — membership is derived, never curated by hand; separate tab and database from Albums
 
 ## Smart Library & Auto-Tags
 
@@ -175,6 +176,18 @@ That is also why there is no IndexedDB store or per-image cache field for it.
      silently. A guard test in `checkpointMappingSection.test.tsx` fails if one reappears.
      Exactness is the whole point: a guessed or stale string splits the sidebar facet into two
      entries for one architecture, with half the images behind each.
+
+## Lenses (premium)
+
+Automatic concept collections, deliberately separate from Albums.
+
+- **Separate storage**: `ai-intelligence/src/lenses/lensesStorage.ts` owns `silkstack-lenses` (stores `lenses`, `lensItems`). Never write Lens rows into `silkstack-albums`, and do not bump that DB for Lens work. Display-only primitives (`AlbumThumb`, `AlbumModal`, mosaic layout) may be shared; storage may not.
+- **Indexing is unconditional** under the AI model-feature gate. The search-bar sparkles toggles *ranking* only. The pipeline calls `ensureLensConceptVectors` once at the start of a non-empty semantic index run, then `matchLensesForImageIds` after every `indexImages(chunk)` — vectors are already persisted, so cache-served chunks need no model.
+- **Scoring parity**: `lensMatching.ts` must use `prepareQueryText` / `scoreSemanticVector` / `resolveSemanticThreshold` / `semanticDocTokens` from `modules/semantic-search.ts`. Do not re-implement scoring; a Lens's members must equal a semantic search for the same concept at the same threshold. Concept vectors are embedded via the coordinator's `embedQueryTexts` (query space, Qwen3 instruction) — never a second worker.
+- **Presence marker**: `silkstack-lenses-exist` (localStorage) is set by `createLens`/`listLenses` and cleared with the last delete. The app checks it before importing the module in indexing/relocation paths; `listLenses()` self-heals a cleared marker.
+- **Revision guard**: concept/strength edits bump `revision`; every full/per-chunk write is discarded if the Lens changed while matching. Preserve this or an in-flight match can overwrite a newer edit.
+- **No manual membership**: there are no add/remove APIs or UI controls. Moves/renames rekey `lensItems`; image deletion removes its rows. Strength presets are Precise +0.05 / Balanced 0 / Broad −0.05 on top of the model/cross-lingual base, clamped `[0.30, 0.95]`.
+- **UI**: `ai-intelligence/src/components/LensesView.tsx` + `src/components/LensesViewWrapper.tsx`; tab id `lenses`; the ephemeral `openLensId` drives the top bar's Relevance option; `viewZoomLevels.lenses` is its own zoom bucket. The image viewer's Albums section stays untouched.
 
 ## Common Tasks
 
