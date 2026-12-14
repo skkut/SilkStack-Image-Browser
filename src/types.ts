@@ -573,6 +573,38 @@ export interface ElectronAPI {
   ) => () => void;
   onStackWindowClosed: (callback: (data: { windowId: number }) => void) => () => void;
 
+  // Collection Window (an Album or Lens popped out into its own window)
+  openCollectionWindow: (
+    data: CollectionWindowPayload,
+  ) => Promise<{ success: boolean; windowId?: number; error?: string }>;
+  collectionWindowReady: () => void;
+  collectionWindowClose: () => void;
+  collectionWindowAction: (action: CollectionWindowAction) => void;
+  onCollectionWindowUpdate: (
+    callback: (data: CollectionWindowPayload) => void,
+  ) => () => void;
+  /** Main-window side of `collectionWindowAction`. */
+  onCollectionWindowAction: (
+    callback: (
+      action: CollectionWindowAction & { windowId?: number },
+    ) => void,
+  ) => () => void;
+  /** Main-window side of the live refresh for open collection windows. */
+  updateCollectionWindow: (windowId: number, payload: CollectionWindowPayload) => void;
+  getOpenCollectionWindows: () => Promise<
+    { windowId: number; kind: CollectionKind; collectionId: string }[]
+  >;
+  onCollectionWindowOpened: (
+    callback: (data: {
+      windowId: number;
+      kind: CollectionKind;
+      collectionId: string;
+    }) => void,
+  ) => () => void;
+  onCollectionWindowClosed: (
+    callback: (data: { windowId: number }) => void,
+  ) => () => void;
+
   // Compare Window (exactly two same-shaped images overlaid with a hover split)
   openCompareWindow: (
     data: CompareWindowPayload,
@@ -657,6 +689,37 @@ export type StackWindowAction =
   | { type: 'toggleFavorite'; imageId: string }
   | { type: 'toggleFavorites'; imageIds: string[] }
   | { type: 'unmerge'; imageIds: string[] }
+  | { type: 'delete'; imageIds: string[] };
+
+/** An Album or a Lens popped out into its own window. */
+export type CollectionKind = 'album' | 'lens';
+
+/**
+ * What a popped-out Album / Lens window is handed at open time and on every
+ * live refresh. Same contract as `StackWindowPayload`: the child renderer has
+ * an empty image store, so the collection's resolved images and directory
+ * paths travel as a snapshot.
+ */
+export interface CollectionWindowPayload {
+  kind: CollectionKind;
+  collectionId: string;
+  /** Display name of the Album or Lens (also drives the OS window title). */
+  name: string;
+  /** Serialized `IndexedImage[]` — handles stripped, thumbnail state reset. */
+  imageList: any[];
+  /** `directoryId -> absolute folder path` for the child's file operations. */
+  directoryPaths: Record<string, string>;
+}
+
+/**
+ * An edit made in a popped-out Album / Lens window, forwarded to the window
+ * that owns the library store. The child performs file deletions itself (it
+ * holds the paths and must report failures beside the click); the owner's job
+ * is to forget the deleted images and purge derived caches.
+ */
+export type CollectionWindowAction =
+  | { type: 'toggleFavorite'; imageId: string }
+  | { type: 'toggleFavorites'; imageIds: string[] }
   | { type: 'delete'; imageIds: string[] };
 
 declare global {

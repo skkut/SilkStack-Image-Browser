@@ -4,7 +4,7 @@
 // Albums tabs do. Stacking is driven by the global setting, and a stack card
 // drills into the Library's expanded stack view narrowed to the Lens's own
 // members.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.hoisted(() => {
   global.localStorage = {
@@ -69,6 +69,10 @@ beforeEach(() => {
     isLoading: false,
     indexingState: 'idle',
   });
+});
+
+afterEach(() => {
+  delete (window as any).electronAPI;
 });
 
 describe('LensesViewWrapper stacking wiring', () => {
@@ -141,5 +145,42 @@ describe('LensesViewWrapper stacking wiring', () => {
     });
     expect(useImageStore.getState().libraryStackContext).toBeNull();
     expect(useSettingsStore.getState().isStackingEnabled).toBe(true);
+  });
+
+  it('opens the Lens in a new window with the resolved member images', async () => {
+    const openCollectionWindow = vi.fn().mockResolvedValue({ success: true, windowId: 9 });
+    (window as any).electronAPI = { openCollectionWindow };
+    const member = {
+      id: 'img-a',
+      name: 'a.png',
+      directoryId: 'dir-1',
+      lastModified: 10,
+    } as unknown as IndexedImage;
+    useImageStore.setState({
+      images: [member],
+      directories: [{ id: 'dir-1', path: 'C:/Images' } as any],
+    });
+
+    render(<LensesViewWrapper />);
+    await waitFor(() => {
+      expect(captured.props).not.toBeNull();
+    });
+
+    const handler = captured.props!.onOpenInNewWindow as (info: {
+      id: string;
+      name: string;
+      imageIds: string[];
+    }) => void;
+    expect(typeof handler).toBe('function');
+    handler({ id: 'lens-1', name: 'Foxes', imageIds: ['img-a'] });
+
+    await waitFor(() => expect(openCollectionWindow).toHaveBeenCalledTimes(1));
+    const payload = openCollectionWindow.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      kind: 'lens',
+      collectionId: 'lens-1',
+      name: 'Foxes',
+    });
+    expect(payload.imageList.map((raw: any) => raw.id)).toEqual(['img-a']);
   });
 });

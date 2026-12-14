@@ -15,6 +15,10 @@ import AddToAlbumDialogWrapper from './AddToAlbumDialogWrapper';
 import Footer from './Footer';
 import SimilarityStackExpandedView from './SimilarityStackExpandedViewWrapper';
 import { collectGroupMembers } from '../utils/stackGroupKey';
+import {
+  canOpenCollectionWindow,
+  openCollectionInNewWindow,
+} from '../services/collectionWindowService';
 
 // Lazy-load the package's AlbumsView when AI features are available. The
 // compile-time ternary lets Vite/Rolldown tree-shake the import() entirely
@@ -300,6 +304,37 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
     ],
   );
 
+  // Open the current album in its own window: resolve the album's member ids
+  // against the library, drop images from disconnected folders, and hand the
+  // snapshot to the main process.
+  const handleOpenInNewWindow = useCallback(
+    (info: { id: string; name: string; imageIds: string[] }) => {
+      const store = useImageStore.getState();
+      const byId = new Map(store.images.map((image) => [image.id, image]));
+      const unavailable = new Set(
+        store.directories
+          .filter((directory) => directory.isConnected === false)
+          .map((directory) => directory.id),
+      );
+      const memberImages = info.imageIds
+        .map((id) => byId.get(id))
+        .filter((image): image is IndexedImage => Boolean(image))
+        .filter(
+          (image) => !image.directoryId || !unavailable.has(image.directoryId),
+        );
+      void openCollectionInNewWindow({
+        kind: 'album',
+        collectionId: info.id,
+        name: info.name,
+        images: memberImages,
+        directories: store.directories,
+      }).then((opened) => {
+        if (!opened) onToast?.('Could not open a new window.');
+      });
+    },
+    [onToast],
+  );
+
   if (!aiFeaturesEnabled || !AlbumsViewInner) {
     return null;
   }
@@ -347,6 +382,9 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         randomSeed={randomSeed}
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}
+        onOpenInNewWindow={
+          canOpenCollectionWindow() ? handleOpenInNewWindow : undefined
+        }
       />
 
       <ImageContextMenu

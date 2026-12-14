@@ -292,6 +292,14 @@ const lastStackData = new Map();
 // The group each stack window was opened for (windowId -> groupKey), so a live
 // refresh can only ever name the stack its window is showing.
 const stackWindowGroupKeys = new Map();
+// Popped-out Albums and Lenses: windowId -> BrowserWindow. Same lifetime model
+// as stack windows — several may be open at once, one per collection. The
+// latest payload and the collection identity are parked per window so a
+// loading/reloading window gets the current snapshot and a live refresh can
+// only ever update the collection its window was opened for.
+const collectionWindows = new Map();
+const lastCollectionData = new Map();
+const collectionWindowIdentities = new Map(); // windowId -> { kind, collectionId }
 // Popped-out image comparisons: windowId -> BrowserWindow. Several may be
 // open at once (different pairs), so this is a Map rather than a single
 // window. The payload is parked per window so one that reloads — or signals
@@ -1282,6 +1290,21 @@ app.whenReady().then(async () => {
           height: 32
         });
         stackWindow.webContents.send("theme-updated", {
+          shouldUseDarkColors: isDark,
+        });
+      }
+    }
+
+    // ... and every popped-out Album / Lens window
+    for (const collectionWindow of collectionWindows.values()) {
+      if (collectionWindow && !collectionWindow.isDestroyed()) {
+        collectionWindow.setBackgroundColor(isDark ? '#0a0a0a' : '#ffffff');
+        collectionWindow.setTitleBarOverlay({
+          color: isDark ? '#1a1a1a' : '#f3f4f6',
+          symbolColor: isDark ? '#ffffff' : '#000000',
+          height: 32
+        });
+        collectionWindow.webContents.send("theme-updated", {
           shouldUseDarkColors: isDark,
         });
       }
@@ -2345,6 +2368,235 @@ function setupFileOperationHandlers() {
 
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("stack-window-action", { ...action, windowId });
+    }
+  });
+
+  // --- Collection Window IPC (an Album or Lens in its own window) ---
+  // Modelled on the stack window: several may be open at once, the latest
+  // payload is parked for the ready handshake, and live refreshes are limited
+  // to the collection the window was opened for.
+  ipcMain.handle("open-collection-window", async (event, data) => {
+    const opener = event.sender;
+    try {
+      if (
+        !data ||
+        typeof data !== "object" ||
+        (data.kind !== "album" && data.kind !== "lens") ||
+        typeof data.collectionId !== "string" ||
+        !data.collectionId ||
+        !Array.isArray(data.imageList)
+      ) {
+        return { success: false, error: "Invalid collection payload" };
+      }
+
+      const isDark = nativeTheme.shouldUseDarkColors;
+      const settings = await readSettings();
+      const windowState = settings.collectionWindowState || {};
+
+      const { screen } = electron;
+      const primaryDisplay = screen.getPrimaryDisplay();
+      const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+
+      const defaultWidth = Math.round(screenWidth * 0.8);
+      const defaultHeight = Math.round(screenHeight * 0.8);
+
+      const cascadeOffset = collectionWindows.size * 30;
+      const baseX = windowState.x !== undefined ? windowState.x + cascadeOffset : undefined;
+      const baseY = windowState.y !== undefined ? windowState.y + cascadeOffset : undefined;
+      const shouldMaximize =
+        Boolean(windowState.isMaximized) && collectionWindows.size === 0;
+
+      const collectionWindow = new BrowserWindow({
+        x: baseX,
+        y: baseY,
+        width: windowState.width || defaultWidth,
+        height: windowState.height || defaultHeight,
+        minWidth: 560,
+        minHeight: 400,
+        backgroundColor: isDark ? '#0a0a0a' : '#ffffff',
+        icon: getIconPath(),
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          enableRemoteModule: false,
+          webSecurity: true,
+          preload: path.join(__dirname, "preload.js"),
+        },
+        titleBarStyle: "hidden",
+        titleBarOverlay: {
+          color: isDark ? '#1a1a1a' : '#f3f4f6',
+          symbolColor: isDark ? '#ffffff' : '#000000',
+          height: 32,
+        },
+        show: false,
+        autoHideMenuBar: true,
+        parent: null,
+      });
+
+      const kindLabel = data.kind === "album" ? "Album" : "Lens";
+      const rawName = typeof data.name === "string" ? data.name.trim() : "";
+      collectionWindow.setTitle(
+        rawName ? `${kindLabel}: ${rawName.slice(0, 80)}` : kindLabel,
+      );
+      collectionWindow.on("page-title-updated", (e) => {
+        e.preventDefault();
+      });
+
+      const windowId = collectionWindow.id;
+      collectionWindows.set(windowId, collectionWindow);
+      collectionWindowIdentities.set(windowId, {
+        kind: data.kind,
+        collectionId: data.collectionId,
+      });
+      lastCollectionData.set(windowId, data);
+
+      if (opener && !opener.isDestroyed()) {
+        opener.send("collection-window-opened", {
+          windowId,
+          kind: data.kind,
+          collectionId: data.collectionId,
+        });
+      }
+
+      if (baseX !== undefined && baseY !== undefined) {
+        const isVisible = screen.getAllDisplays().some((display) => {
+          const b = display.bounds;
+          return (
+            baseX >= b.x &&
+            baseX < b.x + b.width &&
+            baseY >= b.y &&
+            baseY < b.y + b.height
+          );
+        });
+        if (!isVisible && !shouldMaximize) collectionWindow.center();
+      }
+
+      const queryString = `?collectionWindow=true`;
+      if (isDev && !process.argv.includes("--dist")) {
+        collectionWindow.loadURL(`http://localhost:5173${queryString}`);
+      } else {
+        collectionWindow.loadFile(
+          path.join(__dirname, "..", "dist", "index.html"),
+          { search: queryString.substring(1) }
+        );
+      }
+
+      collectionWindow.once("ready-to-show", () => {
+        if (shouldMaximize) {
+          collectionWindow.maximize();
+        }
+        collectionWindow.show();
+      });
+
+      collectionWindow.on("close", () => {
+        if (!collectionWindow || collectionWindow.isDestroyed()) return;
+        const isMaximized = collectionWindow.isMaximized();
+        const bounds = isMaximized
+          ? collectionWindow.getNormalBounds()
+          : collectionWindow.getBounds();
+        try {
+          const currentSettings = readSettingsSync();
+          currentSettings.collectionWindowState = {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            isMaximized,
+          };
+          saveSettingsSync(currentSettings);
+        } catch (error) {
+          console.error("Error saving collection window state:", error);
+        }
+      });
+
+      collectionWindow.on("closed", () => {
+        collectionWindows.delete(windowId);
+        collectionWindowIdentities.delete(windowId);
+        lastCollectionData.delete(windowId);
+        if (opener && !opener.isDestroyed()) {
+          opener.send("collection-window-closed", { windowId });
+        }
+      });
+
+      setupFullscreenHandlers(collectionWindow);
+
+      return { success: true, windowId };
+    } catch (error) {
+      console.error("Error creating collection window:", error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.on("collection-window-ready", (event) => {
+    const senderWebContentsId = event.sender.id;
+    const entry = [...collectionWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    );
+    if (!entry) return;
+    const [windowId, collectionWindow] = entry;
+    const latest = lastCollectionData.get(windowId);
+    if (latest && !collectionWindow.isDestroyed()) {
+      collectionWindow.webContents.send("collection-window-update", latest);
+    }
+  });
+
+  ipcMain.on("update-collection-window", (event, data) => {
+    const windowId = Number(data?.windowId);
+    const payload = data?.payload;
+    if (!Number.isFinite(windowId)) return;
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.imageList)) {
+      return;
+    }
+
+    const collectionWindow = collectionWindows.get(windowId);
+    if (!collectionWindow || collectionWindow.isDestroyed()) return;
+
+    const identity = collectionWindowIdentities.get(windowId);
+    if (
+      !identity ||
+      payload.kind !== identity.kind ||
+      payload.collectionId !== identity.collectionId
+    ) {
+      return;
+    }
+
+    lastCollectionData.set(windowId, payload);
+    const kindLabel = payload.kind === "album" ? "Album" : "Lens";
+    const rawName = typeof payload.name === "string" ? payload.name.trim() : "";
+    collectionWindow.setTitle(
+      rawName ? `${kindLabel}: ${rawName.slice(0, 80)}` : kindLabel,
+    );
+    collectionWindow.webContents.send("collection-window-update", payload);
+  });
+
+  ipcMain.handle("get-open-collection-windows", () => {
+    return [...collectionWindows.entries()]
+      .filter(([, w]) => !w.isDestroyed())
+      .map(([windowId]) => ({
+        windowId,
+        ...(collectionWindowIdentities.get(windowId) || {}),
+      }));
+  });
+
+  ipcMain.on("collection-window-close", (event) => {
+    const senderWebContentsId = event.sender.id;
+    const entry = [...collectionWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    );
+    if (entry) entry[1].close();
+  });
+
+  ipcMain.on("collection-window-action", (event, action) => {
+    const senderWebContentsId = event.sender.id;
+    const windowId = [...collectionWindows.entries()].find(
+      ([, w]) => !w.isDestroyed() && w.webContents.id === senderWebContentsId
+    )?.[0];
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("collection-window-action", {
+        ...action,
+        windowId,
+      });
     }
   });
 

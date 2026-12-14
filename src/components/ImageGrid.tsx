@@ -96,6 +96,12 @@ interface ImageCardProps {
    * standalone card omits it and keeps the plain one-image toggle.
    */
   stackImageIds?: readonly string[];
+  /**
+   * Override the card's star action. The Library leaves this unset (the store
+   * owns favourites); a popped-out window has its own store, so it updates its
+   * snapshot and forwards the change to the window that owns the library.
+   */
+  onToggleFavorite?: (imageId: string) => void;
 }
 
 // Global cache to prevent flickering when react-window shifts ImageCards across rows (triggering unmount/remount)
@@ -130,7 +136,7 @@ const releaseCachedFallbackUrl = (id: string) => {
   }
 };
 
-export const ImageCard: React.FC<ImageCardProps> = React.memo(({ image, onImageClick, isSelected, isFocused, onImageLoad, onContextMenu, baseWidth, registerCardRef, isBlurred, getDragPayload, isSemanticMatch, isAiTagMatch, stackImageIds }) => {
+export const ImageCard: React.FC<ImageCardProps> = React.memo(({ image, onImageClick, isSelected, isFocused, onImageLoad, onContextMenu, baseWidth, registerCardRef, isBlurred, getDragPayload, isSemanticMatch, isAiTagMatch, stackImageIds, onToggleFavorite }) => {
   const [imageUrl, setImageUrl] = useState<string | null>(() => {
     // Determine initial state safely before thumbnail hook runs
     const state = useSettingsStore.getState();
@@ -265,7 +271,8 @@ export const ImageCard: React.FC<ImageCardProps> = React.memo(({ image, onImageC
 
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    toggleFavorite(image.id);
+    if (onToggleFavorite) onToggleFavorite(image.id);
+    else toggleFavorite(image.id);
   };
 
   const handleCheckboxClick = (e: React.MouseEvent) => {
@@ -633,10 +640,11 @@ interface ImageGridRowData {
   handleContextMenu: (image: IndexedImage, event: React.MouseEvent) => void;
   registerCardRef: (id: string, el: HTMLDivElement | null) => void;
   getDragPayload: (image: IndexedImage) => DraggedItemRef[];
+  onToggleFavorite?: (imageId: string) => void;
 }
 
 const ImageGridRowComponent = React.memo(({ index, style, data }: ListChildComponentProps<ImageGridRowData>) => {
-  const { rows, enableSafeMode, sensitiveTagSet, blurSensitiveImages, selectedImages, semanticHitIds, aiTagHitIds, focusedItemId, onImageClick, handleStackClick, onStackOpenInNewWindow, handleImageLoad, handleContextMenu, registerCardRef, getDragPayload } = data;
+  const { rows, enableSafeMode, sensitiveTagSet, blurSensitiveImages, selectedImages, semanticHitIds, aiTagHitIds, focusedItemId, onImageClick, handleStackClick, onStackOpenInNewWindow, handleImageLoad, handleContextMenu, registerCardRef, getDragPayload, onToggleFavorite } = data;
   const row = rows[index];
   if (!row) return null;
   
@@ -678,6 +686,7 @@ const ImageGridRowComponent = React.memo(({ index, style, data }: ListChildCompo
                                   // The card stands for the whole stack, so its
                                   // checkbox may select every member.
                                   stackImageIds={item.images.map(member => member.id)}
+                                  onToggleFavorite={onToggleFavorite}
                               />
                               <div
                                 onClick={(e) => {
@@ -719,6 +728,7 @@ const ImageGridRowComponent = React.memo(({ index, style, data }: ListChildCompo
                           registerCardRef={registerCardRef}
                           isBlurred={isSensitive && enableSafeMode && blurSensitiveImages}
                           getDragPayload={getDragPayload}
+                          onToggleFavorite={onToggleFavorite}
                       />
                   </div>
                 );
@@ -742,6 +752,12 @@ interface ImageGridProps {
   aiTagHitIds?: Set<string>;
   disableStacking?: boolean;
   /**
+   * Override the card star action. Unset in the Library (the store owns
+   * favourites); a popped-out window passes its own handler so the change
+   * reaches the window that owns the library.
+   */
+  onToggleFavorite?: (imageId: string) => void;
+  /**
    * Overrides the Library's zoom bucket. The Albums tab has its own bucket,
    * and its footer slider must resize this grid, not the library one.
    */
@@ -760,7 +776,7 @@ interface ImageGridProps {
   disableFocus?: boolean;
 }
 
-const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = React.memo(({ width, height, images, onImageClick, selectedImages, semanticHitIds, aiTagHitIds, disableStacking, imageSizeOverride, scrollKeyOverride, disableFocus = false }) => {
+const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = React.memo(({ width, height, images, onImageClick, selectedImages, semanticHitIds, aiTagHitIds, disableStacking, onToggleFavorite, imageSizeOverride, scrollKeyOverride, disableFocus = false }) => {
   const libraryImageSize = useSettingsStore((state) => state.viewZoomLevels.library);
   const imageSize = imageSizeOverride ?? libraryImageSize;
   const sensitiveTags = useSettingsStore((state) => state.sensitiveTags);
@@ -1665,7 +1681,8 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
     handleImageLoad,
     handleContextMenu,
     registerCardRef,
-    getDragPayload
+    getDragPayload,
+    onToggleFavorite
   }), [
     rows,
     enableSafeMode,
@@ -1682,7 +1699,8 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
     handleImageLoad,
     handleContextMenu,
     registerCardRef,
-    getDragPayload
+    getDragPayload,
+    onToggleFavorite
   ]);
 
   return (

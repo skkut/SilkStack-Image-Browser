@@ -4,7 +4,7 @@
 // cannot import the host's search helpers, so this pins the wiring: the
 // wrapper must pass the global query, sort and random seed through, and the
 // matcher it builds must use the library's real search semantics.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.hoisted(() => {
   global.localStorage = {
@@ -55,6 +55,10 @@ const catImage = {
 } as unknown as IndexedImage;
 
 describe('AlbumsViewWrapper search/sort wiring', () => {
+  afterEach(() => {
+    delete (window as any).electronAPI;
+  });
+
   beforeEach(() => {
     captured.props = null;
     grantLicense();
@@ -188,6 +192,49 @@ describe('AlbumsViewWrapper search/sort wiring', () => {
     });
     expect(useImageStore.getState().libraryStackContext).toBeNull();
     expect(useSettingsStore.getState().isStackingEnabled).toBe(true);
+  });
+
+  it('opens the album in a new window with the resolved member images', async () => {
+    const openCollectionWindow = vi.fn().mockResolvedValue({ success: true, windowId: 9 });
+    (window as any).electronAPI = { openCollectionWindow };
+    const memberA = {
+      id: 'img-a',
+      name: 'a.png',
+      directoryId: 'dir-1',
+      lastModified: 10,
+    } as unknown as IndexedImage;
+    const memberB = {
+      id: 'img-b',
+      name: 'b.png',
+      directoryId: 'dir-1',
+      lastModified: 20,
+    } as unknown as IndexedImage;
+    useImageStore.setState({
+      images: [memberA, memberB],
+      directories: [{ id: 'dir-1', path: 'C:/Images' } as any],
+    });
+
+    render(<AlbumsViewWrapper />);
+    await waitFor(() => {
+      expect(captured.props).not.toBeNull();
+    });
+
+    const handler = captured.props!.onOpenInNewWindow as (info: {
+      id: string;
+      name: string;
+      imageIds: string[];
+    }) => void;
+    expect(typeof handler).toBe('function');
+    handler({ id: 'album-1', name: 'Favourites', imageIds: ['img-a', 'img-b'] });
+
+    await waitFor(() => expect(openCollectionWindow).toHaveBeenCalledTimes(1));
+    const payload = openCollectionWindow.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      kind: 'album',
+      collectionId: 'album-1',
+      name: 'Favourites',
+    });
+    expect(payload.imageList.map((raw: any) => raw.id)).toEqual(['img-b', 'img-a']);
   });
 
   it('puts the Library selection toolbar in the album footer', async () => {

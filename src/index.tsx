@@ -8,6 +8,7 @@ import { useImageStore } from './store/useImageStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import ImageModalWindow from './components/ImageModalWindow';
 import StackWindow from './components/StackWindow';
+import CollectionWindow from './components/CollectionWindow';
 import CompareWindowShell from './components/CompareWindowShell';
 import DevToolsShell from './components/DevToolsShell';
 import { initSystemDateFormat } from './utils/systemDateFormat';
@@ -22,6 +23,10 @@ const isImageViewer = params.get('imageViewer') === 'true';
 // Popped-out similarity stack (?stackWindow=true), opened from the Stacks view,
 // the grid's stack badge, or the right-click menu.
 const isStackWindow = params.get('stackWindow') === 'true';
+
+// Popped-out Album or Lens (?collectionWindow=true), opened from its detail
+// header.
+const isCollectionWindow = params.get('collectionWindow') === 'true';
 
 // Popped-out image comparison (?compareWindow=true), opened by the selection
 // toolbar's Compare action.
@@ -53,6 +58,7 @@ root.render(
     <ErrorBoundary>
       {isImageViewer ? <ImageModalWindow /> :
        isStackWindow ? <StackWindow /> :
+       isCollectionWindow ? <CollectionWindow /> :
        isCompareWindow ? <CompareWindowShell /> :
        devtoolsParam ? <DevToolsShell initialTool={devtoolsParam} /> :
        <App />}

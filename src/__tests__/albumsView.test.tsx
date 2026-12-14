@@ -696,6 +696,82 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     ];
     expect(hostSequence.map((image) => image.name)).toEqual(['a.png', 'b.png']);
   });
+
+  it('offers Open in new window with the album id, name, and member ids', async () => {
+    const album = await storage!.createAlbum('Training set');
+    await storage!.addImagesToAlbum(album.id, [
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images' },
+    ]);
+    const open = vi.fn();
+
+    render(
+      React.createElement(AlbumsStateful, { images, onOpenInNewWindow: open }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open album Training set' }),
+    );
+    await screen.findByRole('heading', { name: 'Training set' });
+
+    const button = (await screen.findByRole('button', {
+      name: 'Open in new window',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+
+    expect(open).toHaveBeenCalledWith({
+      id: album.id,
+      name: 'Training set',
+      imageIds: ['img-a'],
+    });
+  });
+
+  it('opens an overview card in a new window on Ctrl/Cmd+click without opening it first', async () => {
+    const album = await storage!.createAlbum('Training set');
+    await storage!.addImagesToAlbum(album.id, [
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images' },
+      { id: 'img-b', name: 'b.png', directoryId: 'C:/images' },
+    ]);
+    const open = vi.fn();
+
+    render(
+      React.createElement(AlbumsStateful, { images, onOpenInNewWindow: open }),
+    );
+    const card = await screen.findByRole('button', {
+      name: 'Open album Training set',
+    });
+    fireEvent.click(card, { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith({
+        id: album.id,
+        name: 'Training set',
+        imageIds: ['img-a', 'img-b'],
+      }),
+    );
+    // Cmd+click behaves like Ctrl+click on macOS.
+    fireEvent.click(card, { metaKey: true });
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+
+    // The overview stays put; the detail view is never opened.
+    expect(screen.queryByRole('heading', { name: 'Training set' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open in new window' }),
+    ).toBeNull();
+  });
+
+  it('falls back to the detail view on Ctrl+click without a host window handler', async () => {
+    await storage!.createAlbum('Training set');
+
+    render(React.createElement(AlbumsStateful, { images }));
+    const card = await screen.findByRole('button', {
+      name: 'Open album Training set',
+    });
+    fireEvent.click(card, { ctrlKey: true });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Training set' }),
+    ).toBeTruthy();
+  });
 });
 
 describe.skipIf(

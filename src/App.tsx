@@ -5,6 +5,7 @@ import { useImageLoader } from './hooks/useImageLoader';
 import { useImageSelection } from './hooks/useImageSelection';
 import { useBaseModelResolution } from './hooks/useBaseModelResolution';
 import { useStackWindowSync } from './hooks/useStackWindowSync';
+import { useCollectionWindowSync } from './hooks/useCollectionWindowSync';
 import { useHotkeys } from './hooks/useHotkeys';
 import { useContextMenu } from './hooks/useContextMenu';
 import { Directory, IndexedImage, ImageRelocationMove, type SettingsTab } from './types';
@@ -70,6 +71,8 @@ export default function App() {
   // Pushes re-resolved stack snapshots to popped-out stack windows as the
   // library changes (new images, deletions, favourites).
   useStackWindowSync();
+  // Same live-refresh contract for popped-out Album / Lens windows.
+  useCollectionWindowSync();
 
   // --- Zustand Store State (Granular Selectors for Performance) ---
   // Data selectors
@@ -1338,10 +1341,17 @@ export default function App() {
   // and must report failures beside the click), so this side only forgets the
   // images in the store, drops them from the selection and purges their caches.
   // The live refresh then carries the smaller stack back to every open window.
-  useEffect(() => {
-    if (!window.electronAPI?.onStackWindowAction) return;
-
-    const unsubscribe = window.electronAPI.onStackWindowAction(async (action) => {
+  // Shared handler for edits made in a popped-out window (stack, album, or
+  // Lens). Favourites and unmerges are writes the owner store must perform;
+  // deletes arrive after the child already moved the files to the trash, so
+  // this side only forgets them and purges derived caches. The live refresh
+  // then carries the result back to every open window.
+  const applyChildWindowAction = useCallback(
+    async (
+      action:
+        | { type?: string; imageId?: string; imageIds?: string[] }
+        | undefined,
+    ) => {
       if (action?.type === 'toggleFavorite' && action.imageId) {
         await toggleFavorite(action.imageId);
         return;
@@ -1376,10 +1386,23 @@ export default function App() {
         // wait on a cache prune it can rebuild from the next scan anyway.
         void cacheManager.deleteImageCachesFor(deletedImages);
       }
-    });
+    },
+    [toggleFavorite, setSelectedImage],
+  );
 
-    return () => unsubscribe();
-  }, [toggleFavorite, setSelectedImage]);
+  useEffect(() => {
+    if (!window.electronAPI?.onStackWindowAction) return;
+    return window.electronAPI.onStackWindowAction((action) => {
+      void applyChildWindowAction(action);
+    });
+  }, [applyChildWindowAction]);
+
+  useEffect(() => {
+    if (!window.electronAPI?.onCollectionWindowAction) return;
+    return window.electronAPI.onCollectionWindowAction((action) => {
+      void applyChildWindowAction(action);
+    });
+  }, [applyChildWindowAction]);
 
   // Listen for viewer window closed — only reset selectedImage when all viewer windows are gone
   useEffect(() => {

@@ -15,6 +15,10 @@ import AddToAlbumDialogWrapper from './AddToAlbumDialogWrapper';
 import Footer from './Footer';
 import SimilarityStackExpandedView from './SimilarityStackExpandedViewWrapper';
 import { collectGroupMembers } from '../utils/stackGroupKey';
+import {
+  canOpenCollectionWindow,
+  openCollectionInNewWindow,
+} from '../services/collectionWindowService';
 
 // Lazy-load the package's LensesView when AI features are available. The
 // compile-time ternary lets Vite/Rollup tree-shake the import() entirely
@@ -356,6 +360,36 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
     [setOpenLensId],
   );
 
+  // Open the current Lens in its own window: resolve its member ids against
+  // the library and drop images from disconnected folders.
+  const handleOpenInNewWindow = useCallback(
+    (info: { id: string; name: string; imageIds: string[] }) => {
+      const store = useImageStore.getState();
+      const byId = new Map(store.images.map((image) => [image.id, image]));
+      const unavailable = new Set(
+        store.directories
+          .filter((directory) => directory.isConnected === false)
+          .map((directory) => directory.id),
+      );
+      const memberImages = info.imageIds
+        .map((id) => byId.get(id))
+        .filter((image): image is IndexedImage => Boolean(image))
+        .filter(
+          (image) => !image.directoryId || !unavailable.has(image.directoryId),
+        );
+      void openCollectionInNewWindow({
+        kind: 'lens',
+        collectionId: info.id,
+        name: info.name,
+        images: memberImages,
+        directories: store.directories,
+      }).then((opened) => {
+        if (!opened) onToast?.('Could not open a new window.');
+      });
+    },
+    [onToast],
+  );
+
   if (!aiFeaturesEnabled || !LensesViewInner) {
     return null;
   }
@@ -403,6 +437,9 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
         randomSeed={randomSeed}
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}
+        onOpenInNewWindow={
+          canOpenCollectionWindow() ? handleOpenInNewWindow : undefined
+        }
         onMatchLens={handleMatchLens}
         matchingAvailable={matchingAvailable}
         onDeselectImages={handleDeselectImages}

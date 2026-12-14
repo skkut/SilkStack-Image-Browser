@@ -332,6 +332,43 @@ contextBridge.exposeInMainWorld('electronAPI', {
     };
   },
 
+  // Collection Window — an Album or Lens popped out into its own window
+  openCollectionWindow: (data) => ipcRenderer.invoke('open-collection-window', data),
+  collectionWindowReady: () => ipcRenderer.send('collection-window-ready'),
+  collectionWindowClose: () => ipcRenderer.send('collection-window-close'),
+  collectionWindowAction: (action) => ipcRenderer.send('collection-window-action', action),
+  onCollectionWindowUpdate: (callback) => {
+    const handler = (event, ...args) => callback(...args);
+    ipcRenderer.on('collection-window-update', handler);
+    return () => {
+      ipcRenderer.removeListener('collection-window-update', handler);
+    };
+  },
+  onCollectionWindowAction: (callback) => {
+    const handler = (event, ...args) => callback(...args);
+    ipcRenderer.on('collection-window-action', handler);
+    return () => {
+      ipcRenderer.removeListener('collection-window-action', handler);
+    };
+  },
+  updateCollectionWindow: (windowId, payload) =>
+    ipcRenderer.send('update-collection-window', { windowId, payload }),
+  getOpenCollectionWindows: () => ipcRenderer.invoke('get-open-collection-windows'),
+  onCollectionWindowOpened: (callback) => {
+    const handler = (event, ...args) => callback(...args);
+    ipcRenderer.on('collection-window-opened', handler);
+    return () => {
+      ipcRenderer.removeListener('collection-window-opened', handler);
+    };
+  },
+  onCollectionWindowClosed: (callback) => {
+    const handler = (event, ...args) => callback(...args);
+    ipcRenderer.on('collection-window-closed', handler);
+    return () => {
+      ipcRenderer.removeListener('collection-window-closed', handler);
+    };
+  },
+
   // Compare Window — two images overlaid with a hover-driven split
   openCompareWindow: (data) => ipcRenderer.invoke('open-compare-window', data),
   compareWindowReady: () => ipcRenderer.send('compare-window-ready'),

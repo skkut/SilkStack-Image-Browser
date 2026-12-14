@@ -256,4 +256,60 @@ describe.skipIf(!lensViewModules[LENS_VIEW_KEY])('LensesView', () => {
     ).toBeTruthy();
     expect(baseProps.onMatchLens).not.toHaveBeenCalled();
   });
+
+  it('offers Open in new window with the Lens id, name, and member ids', async () => {
+    const lens = await seedLensWithItems();
+    const open = vi.fn();
+    render(<LensesViewHost {...baseProps} onOpenInNewWindow={open} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Lens Foxes' }));
+    const button = (await screen.findByRole('button', {
+      name: 'Open in new window',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+
+    expect(open).toHaveBeenCalledWith({
+      id: lens.id,
+      name: 'Foxes',
+      imageIds: ['img-a', 'img-b', 'img-c'],
+    });
+  });
+
+  it('opens an overview card in a new window on Ctrl/Cmd+click without opening it first', async () => {
+    const lens = await seedLensWithItems();
+    const open = vi.fn();
+    render(<LensesViewHost {...baseProps} onOpenInNewWindow={open} />);
+
+    const card = await screen.findByRole('button', { name: 'Open Lens Foxes' });
+    fireEvent.click(card, { ctrlKey: true });
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith({
+        id: lens.id,
+        name: 'Foxes',
+        imageIds: ['img-a', 'img-b', 'img-c'],
+      }),
+    );
+    // Cmd+click behaves like Ctrl+click on macOS.
+    fireEvent.click(card, { metaKey: true });
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+
+    // The overview stays put; the detail view is never opened.
+    expect(screen.queryByRole('heading', { name: 'Foxes' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open in new window' }),
+    ).toBeNull();
+  });
+
+  it('falls back to the detail view on Ctrl+click without a host window handler', async () => {
+    await seedLensWithItems();
+    render(<LensesViewHost {...baseProps} />);
+
+    const card = await screen.findByRole('button', { name: 'Open Lens Foxes' });
+    fireEvent.click(card, { ctrlKey: true });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Foxes' }),
+    ).toBeTruthy();
+  });
 });
