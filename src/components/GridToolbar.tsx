@@ -65,6 +65,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   showActiveFilters = true,
 }) => {
   const toggleFavorite = useImageStore((state) => state.toggleFavorite);
+  const allImages = useImageStore((state) => state.images);
   const aiFeaturesEnabled = useAiFeaturesEnabled();
 
 
@@ -72,7 +73,32 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   // ... (rest of the file)
 
   const selectedCount = selectedImages.size;
-  const selectedImagesList = images.filter(img => selectedImages.has(img.id));
+  // The selection is library-wide: it survives folder switches and sidebar
+  // filters, so some selected images may not be in `images` (the list on
+  // screen). Resolve the off-screen ones against the full library — otherwise
+  // a pair picked across two folders loses its hidden half here and Compare
+  // (which needs both images) is never offered.
+  const selectedImagesList = useMemo(() => {
+    const visibleSelected = images.filter(img => selectedImages.has(img.id));
+    if (visibleSelected.length === selectedImages.size) {
+      // All selected images are on screen: keep the current display order,
+      // which is what left/right in the compare overlay is based on.
+      return visibleSelected;
+    }
+
+    const byId = new Map<string, IndexedImage>();
+    for (const img of allImages) byId.set(img.id, img);
+    for (const img of images) if (!byId.has(img.id)) byId.set(img.id, img);
+
+    // Selection order: an off-screen image has no position in the grid, and
+    // this keeps left/right stable whichever folder is currently open.
+    const resolved: IndexedImage[] = [];
+    for (const id of selectedImages) {
+      const img = byId.get(id);
+      if (img) resolved.push(img);
+    }
+    return resolved;
+  }, [allImages, images, selectedImages]);
   const firstSelectedImage = selectedImagesList[0];
   // Check if all selected images are favorites
   const allFavorites = selectedImagesList.length > 0 && selectedImagesList.every(img => img.isFavorite);
