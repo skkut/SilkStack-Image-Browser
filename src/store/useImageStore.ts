@@ -394,6 +394,11 @@ interface LensModuleShape {
         imageIds: string[],
         context: LensMatchingContextShape,
     ) => Promise<void>;
+    restoreLensImagesAndMatch?: (
+        lensId: string,
+        imageIds: string[],
+        context: LensMatchingContextShape,
+    ) => Promise<void>;
     rekeyLensItems?: (moves: ImageRelocationMove[]) => Promise<void>;
     removeImagesFromLenses?: (imageIds: string[]) => Promise<void>;
 }
@@ -492,6 +497,23 @@ export async function refreshLensMatches(lensId: string): Promise<void> {
     const refresh = lensModuleExport(built.module, 'refreshLens');
     if (!refresh) return;
     await refresh(lensId, built.context);
+}
+
+/**
+ * Restore photos the user removed from a Lens. Deletes their exclusion rows
+ * and re-evaluates ONLY those photos against the stored concept vector — no
+ * embedding model is needed, so this works even while AI features are off.
+ */
+export async function restoreRemovedLensImages(
+    lensId: string,
+    imageIds: string[],
+): Promise<void> {
+    if (imageIds.length === 0) return;
+    const built = await buildLensMatchingContext(imageIds);
+    if (!built) return;
+    const restore = lensModuleExport(built.module, 'restoreLensImagesAndMatch');
+    if (!restore) return;
+    await restore(lensId, imageIds, built.context);
 }
 
 /** Preserve Lens membership across in-app moves/renames. */

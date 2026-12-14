@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IndexedImage } from '../types';
-import { useImageStore, refreshLensMatches } from '../store/useImageStore';
+import { useImageStore, refreshLensMatches, restoreRemovedLensImages } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { thumbnailManager } from '../services/thumbnailManager';
 import { useAiFeaturesEnabled, useAiModelFeaturesEnabled } from '../services/aiFeatureAccess';
@@ -81,6 +81,7 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
   );
   const setOpenLensId = useImageStore((state) => state.setOpenLensId);
   const selectedImages = useImageStore((state) => state.selectedImages);
+  const deselectImages = useImageStore((state) => state.deselectImages);
   const mergeSelectedToStack = useImageStore((state) => state.mergeSelectedToStack);
   const { handleDeleteSelectedImages, clearSelection } = useImageSelection();
   const [isAddToAlbumOpen, setIsAddToAlbumOpen] = useState(false);
@@ -275,6 +276,23 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
     [matchingAvailable],
   );
 
+  // Removing photos from a Lens drops them from the library selection too.
+  const handleDeselectImages = useCallback(
+    (imageIds: readonly string[]) => {
+      deselectImages(imageIds);
+    },
+    [deselectImages],
+  );
+
+  // Restoring a removed photo deletes its exclusion and re-evaluates it
+  // against the stored concept vector (model-free, works with AI off).
+  const handleRestoreLensImages = useCallback(
+    async (lensId: string, imageIds: string[]): Promise<void> => {
+      await restoreRemovedLensImages(lensId, imageIds);
+    },
+    [],
+  );
+
   // The view owns when it is on the overview vs a Lens detail. Clearing on
   // unmount prevents a stale Relevance option after a tab switch.
   const handleDetailChange = useCallback(
@@ -336,6 +354,8 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
         unavailableDirectoryIds={unavailableDirectoryIds}
         onMatchLens={handleMatchLens}
         matchingAvailable={matchingAvailable}
+        onDeselectImages={handleDeselectImages}
+        onRestoreLensImages={handleRestoreLensImages}
         onDetailChange={handleDetailChange}
       />
 

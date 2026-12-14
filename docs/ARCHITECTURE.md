@@ -85,7 +85,7 @@
 - **Strength** — Precise +0.05, Balanced 0, Broad −0.05, applied AFTER the model/cross-lingual base threshold and clamped to `[0.30, 0.95]`.
 - **Presence marker** — `silkstack-lenses-exist` in localStorage lets the indexing/relocation paths skip the premium module entirely until a Lens exists. `listLenses()` sets it when rows are found, so a cleared marker self-heals.
 - **Revision guard** — concept/strength edits bump `revision`; every full/per-chunk write carries the revision it started with and is discarded if the Lens changed, so an in-flight match cannot overwrite a newer edit.
-- **No manual membership** — the UI has no add/remove APIs. Relocation re-keys `lensItems` and snapshots; image deletion removes the image's rows and refreshes each affected count/cover.
+- **Removal is a per-Lens exclusion** — removing a photo writes a `lensExclusions` row and deletes its `lensItems` row. Every membership write (full replace AND per-chunk apply) re-reads exclusions INSIDE its transaction, so neither an in-flight match nor a later re-index/Recompute/concept edit can re-add it. Restoring deletes the exclusion and immediately re-evaluates those image ids against the stored concept vector (model-free). Exclusions re-key with moves/renames and are deleted with the image or the Lens. There is no manual ADD API.
 - **UI** — `ai-intelligence/src/components/LensesView.tsx` + `src/components/LensesViewWrapper.tsx`; tab id `lenses`; the app's ephemeral `openLensId` drives the top bar's Relevance option; `viewZoomLevels.lenses` is its own zoom bucket. Albums and Lenses share only display-only primitives (`AlbumThumb`, `AlbumModal`, mosaic layout), never storage.
 
 ### Auto-Tagging

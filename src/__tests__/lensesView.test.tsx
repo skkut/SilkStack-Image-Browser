@@ -32,6 +32,7 @@ interface LensStorageModule {
     expectedRevision: number,
   ) => Promise<{ applied: boolean; count: number }>;
   listLensItems: (lensId: string) => Promise<Array<{ imageId: string }>>;
+  restoreLensImages: (lensId: string, imageIds: string[]) => Promise<void>;
 }
 
 const LENSES_DB_NAME = 'silkstack-lenses';
@@ -65,6 +66,10 @@ const baseProps = {
   onContextMenu: vi.fn(),
   onRequestThumbnail: vi.fn(),
   onMatchLens: vi.fn().mockResolvedValue(undefined),
+  onDeselectImages: vi.fn(),
+  onRestoreLensImages: vi.fn(async (lensId: string, imageIds: string[]) => {
+    await storage!.restoreLensImages(lensId, imageIds);
+  }),
   onDetailChange: vi.fn(),
 };
 
@@ -113,7 +118,7 @@ describe.skipIf(!lensViewModules[LENS_VIEW_KEY])('LensesView', () => {
 
     expect(await screen.findByText('No Lenses yet')).toBeTruthy();
     expect(
-      screen.getByText(/there is no manual add or remove/i),
+      screen.getByText(/remove a photo to exclude it/i),
     ).toBeTruthy();
   });
 
@@ -138,19 +143,67 @@ describe.skipIf(!lensViewModules[LENS_VIEW_KEY])('LensesView', () => {
     await waitFor(() => expect(baseProps.onMatchLens).toHaveBeenCalledTimes(1));
   });
 
-  it('opens a Lens with no manual add/remove controls', async () => {
+  it('opens a Lens with removal controls but no manual add', async () => {
     await seedLensWithItems();
     render(<LensesViewHost {...baseProps} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open Lens Foxes' }));
 
     expect(await screen.findByText('red fox')).toBeTruthy();
+    await screen.findByTitle('a.png');
     expect(screen.getByText(/matched automatically/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Add photos/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Remove from album/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Remove from Lens/i })).toBeNull();
-    expect(screen.queryByTitle(/Remove from album/i)).toBeNull();
+    // Removal is available per tile (and via the header when selected).
+    expect(
+      screen.getAllByRole('button', { name: 'Remove from Lens' }).length,
+    ).toBeGreaterThan(0);
     expect(baseProps.onDetailChange).toHaveBeenCalledWith(expect.any(String));
+  });
+
+  it('removes a selected photo, lists it under Removed photos, and restores it', async () => {
+    await seedLensWithItems();
+    const onDeselectImages = vi.fn();
+    render(
+      <LensesViewHost
+        {...baseProps}
+        selectedImageIds={new Set(['img-a'])}
+        onDeselectImages={onDeselectImages}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Lens Foxes' }));
+    await screen.findByTitle('a.png');
+
+    // The header action appears for the selected member.
+    const headerRemove = screen.getByText('Remove from Lens').closest('button');
+    expect(headerRemove).toBeTruthy();
+    fireEvent.click(headerRemove!);
+
+    await waitFor(() => expect(screen.queryByTitle('a.png')).toBeNull());
+    expect(onDeselectImages).toHaveBeenCalledWith(['img-a']);
+    expect(
+      await screen.findByText(/added back automatically/i),
+    ).toBeTruthy();
+
+    // The removed photo is listed and can be restored.
+    fireEvent.click(screen.getByRole('button', { name: '1 removed' }));
+    expect(screen.getByRole('dialog', { name: 'Removed photos' })).toBeTruthy();
+    expect(screen.getByText('a.png')).toBeTruthy();
+
+    const restoreButton = screen.getByRole('button', {
+      name: 'Restore',
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(restoreButton.disabled).toBe(false));
+    fireEvent.click(restoreButton);
+    await waitFor(() =>
+      expect(baseProps.onRestoreLensImages).toHaveBeenCalledWith(expect.any(String), [
+        'img-a',
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Restore all' })).toBeNull(),
+    );
   });
 
   it('orders Lens photos by match score when Relevance is selected', async () => {
