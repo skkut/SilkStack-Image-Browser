@@ -68,10 +68,10 @@ vi.mock('@ai-images-browser/ai-intelligence', () => {
       <span>{stack.count} images</span>
     </button>
   );
-  const MockSimilarityStackExpandedView = ({ onBack, images, subGroups, onContextMenu }: any) => (
+  const MockSimilarityStackExpandedView = ({ onBack, backLabel, images, subGroups, onContextMenu }: any) => (
     <div>
       <button onClick={onBack} type="button">
-        Library
+        {backLabel ?? 'Library'}
       </button>
       <span>{images.length} images</span>
       <span>{subGroups.length} prompt variations</span>
@@ -144,9 +144,9 @@ describe('Stacks Scroll Position and DOM Preservation', () => {
     const openBtn = await screen.findByText(/images/i);
     fireEvent.click(openBtn);
 
-    // Expanded view should be rendered (SimilarityStackExpandedView shows "Library" back button)
-    const libraryBtn = await screen.findByText(/Library/i);
-    expect(libraryBtn).toBeDefined();
+    // Expanded view should be rendered, labelled for its true origin.
+    const backBtn = await screen.findByRole('button', { name: 'Stacks' });
+    expect(backBtn).toBeDefined();
 
     // Grid content is replaced by drill-down view (scroll position saved in refs,
     // restored via useEffect when closing). Footer remains visible below.

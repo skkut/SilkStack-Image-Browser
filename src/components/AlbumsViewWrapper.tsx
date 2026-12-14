@@ -13,6 +13,8 @@ import ImageGrid from './ImageGrid';
 import GridToolbar from './GridToolbar';
 import AddToAlbumDialogWrapper from './AddToAlbumDialogWrapper';
 import Footer from './Footer';
+import SimilarityStackExpandedView from './SimilarityStackExpandedViewWrapper';
+import { collectGroupMembers } from '../utils/stackGroupKey';
 
 // Lazy-load the package's AlbumsView when AI features are available. The
 // compile-time ternary lets Vite/Rolldown tree-shake the import() entirely
@@ -67,6 +69,10 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
   const aiFeaturesEnabled = useAiFeaturesEnabled();
   const images = useImageStore((state) => state.images);
   const directories = useImageStore((state) => state.directories);
+  const annotations = useImageStore((state) => state.annotations);
+  const libraryStackContext = useImageStore((state) => state.libraryStackContext);
+  const setLibraryStackContext = useImageStore((state) => state.setLibraryStackContext);
+  const setStackingEnabled = useImageStore((state) => state.setStackingEnabled);
   const isLoading = useImageStore((state) => state.isLoading);
   const indexingState = useImageStore((state) => state.indexingState);
   const setSelectedImage = useImageStore((state) => state.setSelectedImage);
@@ -232,25 +238,66 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
 
   // Hand the package the SAME grid the Library uses: justified rows, the
   // library selection store, drag-select, context menu and hover previews.
-  // `disableStacking` keeps every album photo as its own card, and the scroll
-  // override keeps album scroll positions out of the Library's per-folder key.
+  // Stacking follows the global setting — the SAME grid grouping the Library
+  // uses. Clicking a stack card opens the Library's drill-down, narrowed to
+  // the album's own members (the package supplies the album's ordered rows).
   const renderPhotoGrid = useCallback(
-    (grid: AlbumPhotoGridSpec) => (
-      <ImageGrid
-        images={grid.images as unknown as IndexedImage[]}
-        onImageClick={
-          grid.onImageClick as unknown as React.ComponentProps<
-            typeof ImageGrid
-          >['onImageClick']
+    (grid: AlbumPhotoGridSpec) => {
+      if (libraryStackContext) {
+        const members = collectGroupMembers(
+          images,
+          annotations,
+          libraryStackContext.groupKey,
+        );
+        const stackImages = (
+          grid.images as unknown as IndexedImage[]
+        ).filter((image) => members.has(image.id));
+        if (stackImages.length >= 2) {
+          return (
+            <SimilarityStackExpandedView
+              images={stackImages}
+              onImageClick={(image, event) =>
+                handleImageClick(image, event, stackImages)
+              }
+              selectedImages={selectedImages}
+              onBack={() => {
+                setStackingEnabled(true);
+                setLibraryStackContext(null);
+              }}
+              backLabel="Album"
+              onContextMenu={(image, event) => handleContextMenu(image, event)}
+              imageSize={albumsImageSize}
+            />
+          );
         }
-        selectedImages={selectedImages}
-        imageSizeOverride={albumsImageSize}
-        scrollKeyOverride={`album:${grid.albumId}`}
-        disableStacking
-        disableFocus
-      />
-    ),
-    [albumsImageSize, selectedImages],
+      }
+
+      return (
+        <ImageGrid
+          images={grid.images as unknown as IndexedImage[]}
+          onImageClick={
+            grid.onImageClick as unknown as React.ComponentProps<
+              typeof ImageGrid
+            >['onImageClick']
+          }
+          selectedImages={selectedImages}
+          imageSizeOverride={albumsImageSize}
+          scrollKeyOverride={`album:${grid.albumId}`}
+          disableFocus
+        />
+      );
+    },
+    [
+      albumsImageSize,
+      annotations,
+      handleContextMenu,
+      handleImageClick,
+      images,
+      libraryStackContext,
+      selectedImages,
+      setLibraryStackContext,
+      setStackingEnabled,
+    ],
   );
 
   if (!aiFeaturesEnabled || !AlbumsViewInner) {
@@ -270,7 +317,11 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         alwaysShowFilenames={alwaysShowFilenames}
         imageSize={albumsImageSize}
         footer={
-          <Footer viewMode={viewMode} onViewModeChange={toggleViewMode}>
+          <Footer
+            viewMode={viewMode}
+            onViewModeChange={toggleViewMode}
+            showStackingToggle={!libraryStackContext}
+          >
             {selectedImages.size > 0 && (
               <GridToolbar
                 selectedImages={selectedImages}

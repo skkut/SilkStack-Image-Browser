@@ -29,7 +29,7 @@ vi.mock('@ai-images-browser/ai-intelligence', () => ({
 }));
 
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, act } from '@testing-library/react';
 import AlbumsViewWrapper from '../components/AlbumsViewWrapper';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -134,8 +134,60 @@ describe('AlbumsViewWrapper search/sort wiring', () => {
     expect(element.props.images).toEqual([catImage]);
     expect(element.props.imageSizeOverride).toBe(320);
     expect(element.props.scrollKeyOverride).toBe('album:album-1');
-    expect(element.props.disableStacking).toBe(true);
+    // Stacking follows the global setting now — the old hard disable is gone.
+    expect(element.props.disableStacking).toBeUndefined();
     expect(element.props.disableFocus).toBe(true);
+  });
+
+  it('drills into a stack opened from the album, narrowed to album members', async () => {
+    const stackA = {
+      id: 'img-a',
+      name: 'a.png',
+      stackGroupId: 'group-1',
+    } as unknown as IndexedImage;
+    const stackB = {
+      id: 'img-b',
+      name: 'b.png',
+      stackGroupId: 'group-1',
+    } as unknown as IndexedImage;
+    const outsider = {
+      id: 'img-c',
+      name: 'c.png',
+      stackGroupId: 'group-2',
+    } as unknown as IndexedImage;
+    useImageStore.setState({
+      images: [stackA, stackB, outsider],
+      annotations: new Map(),
+      libraryStackContext: { groupKey: 'group-1', basePrompt: 'prompt' },
+      searchQuery: '',
+    });
+
+    render(<AlbumsViewWrapper />);
+    await waitFor(() => {
+      expect(captured.props).not.toBeNull();
+    });
+
+    const renderGrid = captured.props!.renderPhotoGrid as (
+      spec: Record<string, unknown>,
+    ) => React.ReactElement<Record<string, unknown>>;
+    const element = renderGrid({
+      albumId: 'album-1',
+      images: [stackA, stackB, outsider],
+      selectedImageIds: new Set<string>(),
+      onImageClick: vi.fn(),
+    });
+
+    // The drill-down shows only this album's two stack members, labelled
+    // for the album it came from.
+    expect(element.props.images).toEqual([stackA, stackB]);
+    expect(element.props.backLabel).toBe('Album');
+    expect(typeof element.props.onBack).toBe('function');
+
+    act(() => {
+      (element.props.onBack as () => void)();
+    });
+    expect(useImageStore.getState().libraryStackContext).toBeNull();
+    expect(useSettingsStore.getState().isStackingEnabled).toBe(true);
   });
 
   it('puts the Library selection toolbar in the album footer', async () => {

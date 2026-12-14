@@ -17,6 +17,12 @@ interface SimilarityStackExpandedViewWrapperProps {
   selectedImages: Set<string>;
   onBack: () => void;
   /**
+   * Label of the drill-down's back button. The caller knows the origin —
+   * Library, Search, Albums, Lenses or Stacks — and passes it through so the
+   * button never says "Library" while looking at an album or Lens.
+   */
+  backLabel?: string;
+  /**
    * This view is the whole content of a window of its own (the popped-out
    * stack), not a drill-down laid over the library.
    *
@@ -100,6 +106,7 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
   onImageClick,
   selectedImages,
   onBack,
+  backLabel,
   isStandaloneWindow = false,
   imageSize: imageSizeProp,
   onContextMenu,
@@ -391,6 +398,7 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
         onImageClick={onImageClick as any}
         selectedImages={selectedImages}
         onBack={onBack}
+        backLabel={backLabel}
         isStandaloneWindow={isStandaloneWindow}
         imageSize={imageSize}
         thumbnailsDisabled={thumbnailsDisabled}

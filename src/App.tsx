@@ -38,6 +38,7 @@ import SimilarityStackExpandedView from './components/SimilarityStackExpandedVie
 import { normalizePath } from './utils/pathUtils';
 import { clearStackingState } from './utils/stackingReset';
 import { collectGroupMembers } from './utils/stackGroupKey';
+import { libraryStackBackLabel } from './utils/stackBackLabel';
 import { partitionWatchedFiles } from './utils/watchedFiles';
 import { useAiFeaturesEnabled } from './services/aiFeatureAccess';
 import { fetchMainProcessGpuInfo } from './services/mainProcessGpu';
@@ -1571,6 +1572,7 @@ export default function App() {
                             setStackingEnabled(true);
                             setLibraryStackContext(null);
                           }}
+                          backLabel={libraryStackBackLabel(searchQuery)}
                           onContextMenu={handleContextMenu}
                         />
                       ) : viewMode === 'grid' ? (

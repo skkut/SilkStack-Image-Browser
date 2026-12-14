@@ -13,6 +13,8 @@ import ImageGrid from './ImageGrid';
 import GridToolbar from './GridToolbar';
 import AddToAlbumDialogWrapper from './AddToAlbumDialogWrapper';
 import Footer from './Footer';
+import SimilarityStackExpandedView from './SimilarityStackExpandedViewWrapper';
+import { collectGroupMembers } from '../utils/stackGroupKey';
 
 // Lazy-load the package's LensesView when AI features are available. The
 // compile-time ternary lets Vite/Rollup tree-shake the import() entirely
@@ -72,6 +74,10 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
   const matchingAvailable = useAiModelFeaturesEnabled();
   const images = useImageStore((state) => state.images);
   const directories = useImageStore((state) => state.directories);
+  const annotations = useImageStore((state) => state.annotations);
+  const libraryStackContext = useImageStore((state) => state.libraryStackContext);
+  const setLibraryStackContext = useImageStore((state) => state.setLibraryStackContext);
+  const setStackingEnabled = useImageStore((state) => state.setStackingEnabled);
   const isLoading = useImageStore((state) => state.isLoading);
   const indexingState = useImageStore((state) => state.indexingState);
   const setSelectedImage = useImageStore((state) => state.setSelectedImage);
@@ -239,26 +245,67 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
   /**
    * Hand the package the SAME grid the Library uses: justified rows, the
    * library selection store, drag-select, context menu and hover previews.
-   * `disableStacking` keeps every Lens photo as its own card, and the scroll
-   * override keeps Lens scroll positions out of the Library's per-folder key.
+   * Stacking follows the global setting. Clicking a stack card opens the
+   * Library's drill-down, narrowed to the Lens's own members (the package
+   * supplies the Lens's ordered rows).
    */
   const renderPhotoGrid = useCallback(
-    (grid: LensPhotoGridSpec) => (
-      <ImageGrid
-        images={grid.images as unknown as IndexedImage[]}
-        onImageClick={
-          grid.onImageClick as unknown as React.ComponentProps<
-            typeof ImageGrid
-          >['onImageClick']
+    (grid: LensPhotoGridSpec) => {
+      if (libraryStackContext) {
+        const members = collectGroupMembers(
+          images,
+          annotations,
+          libraryStackContext.groupKey,
+        );
+        const stackImages = (
+          grid.images as unknown as IndexedImage[]
+        ).filter((image) => members.has(image.id));
+        if (stackImages.length >= 2) {
+          return (
+            <SimilarityStackExpandedView
+              images={stackImages}
+              onImageClick={(image, event) =>
+                handleImageClick(image, event, stackImages)
+              }
+              selectedImages={selectedImages}
+              onBack={() => {
+                setStackingEnabled(true);
+                setLibraryStackContext(null);
+              }}
+              backLabel="Lens"
+              onContextMenu={(image, event) => handleContextMenu(image, event)}
+              imageSize={lensesImageSize}
+            />
+          );
         }
-        selectedImages={selectedImages}
-        imageSizeOverride={lensesImageSize}
-        scrollKeyOverride={`lens:${grid.lensId}`}
-        disableStacking
-        disableFocus
-      />
-    ),
-    [lensesImageSize, selectedImages],
+      }
+
+      return (
+        <ImageGrid
+          images={grid.images as unknown as IndexedImage[]}
+          onImageClick={
+            grid.onImageClick as unknown as React.ComponentProps<
+              typeof ImageGrid
+            >['onImageClick']
+          }
+          selectedImages={selectedImages}
+          imageSizeOverride={lensesImageSize}
+          scrollKeyOverride={`lens:${grid.lensId}`}
+          disableFocus
+        />
+      );
+    },
+    [
+      annotations,
+      handleContextMenu,
+      handleImageClick,
+      images,
+      lensesImageSize,
+      libraryStackContext,
+      selectedImages,
+      setLibraryStackContext,
+      setStackingEnabled,
+    ],
   );
 
   // The module embeds the concept through the app's ONE semantic coordinator
@@ -326,7 +373,11 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
         alwaysShowFilenames={alwaysShowFilenames}
         imageSize={lensesImageSize}
         footer={
-          <Footer viewMode={viewMode} onViewModeChange={toggleViewMode}>
+          <Footer
+            viewMode={viewMode}
+            onViewModeChange={toggleViewMode}
+            showStackingToggle={!libraryStackContext}
+          >
             {selectedImages.size > 0 && (
               <GridToolbar
                 selectedImages={selectedImages}

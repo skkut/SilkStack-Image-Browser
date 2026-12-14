@@ -157,6 +157,7 @@ const Stacks: React.FC = () => {
             onImageClick={handleImageSelection}
             selectedImages={selectedImages}
             onBack={handleCloseStack}
+            backLabel="Stacks"
             imageSize={imageSize}
             onContextMenu={handleContextMenu}
           />

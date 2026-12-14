@@ -104,6 +104,7 @@ The **Albums** tab is for the collections search cannot make for you: the handfu
 - **Remove photos one at a time or in bulk**. Rename, re-describe and delete albums whenever you like.
 - **Photos are referenced, never copied or moved.** Removing a photo from an album, or deleting the album, leaves every file exactly where it was on disk.
 - **Disconnected folders are respected.** Photos on a drive that is not currently connected are not offered when adding and are hidden from the album until the drive is back — the membership itself is never dropped.
+- **Stacking works inside albums.** With stacking enabled (the footer's stack toggle in the Library, Albums or Lenses), an album's photos group into the same stack cards as the Library. Clicking a stack opens the familiar drill-down, narrowed to the album's photos.
 - Albums are stored **locally**, survive restarts, and follow in-app moves and renames. No model is loaded for this feature - it runs entirely on your machine.
 
 ### Lenses - automatic concept collections
@@ -117,6 +118,7 @@ The **Lenses** tab is for collections that follow a concept rather than a hand-p
 - **Removed photos can be restored.** The **N removed** button in the Lens header lists them with **Restore** / **Restore all**; a restored photo rejoins if it matches the concept.
 - **Created while AI is off?** The Lens is still saved and shows **Waiting for AI features**; matching runs automatically once AI features are switched on.
 - **Relevance sort.** Open a Lens and choose **Relevance** in the top bar to order its photos by match score; the usual name/date/random orders are there too.
+- **Stacking works inside Lenses.** With stacking enabled, matching photos group into the same stack cards as the Library. Clicking a stack opens the familiar drill-down, narrowed to the Lens's photos.
 - **Edit the concept or strength** to re-match, or use **Recompute** to refresh on demand. **Delete** removes only the Lens and its list — image files stay on disk.
 - **Separate from Albums.** Lenses use their own local database, their own tab, and never change album membership.
 - Everything stays **local and private**; concept text is stored on your machine and is never sent anywhere.
