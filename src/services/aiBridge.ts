@@ -290,8 +290,10 @@ export const SIMILARITY_MATCH_THRESHOLD = 0.8;
  *     and duplicate-synonym removal. The MAX_* caps follow the prompt.
  * v5 (same version): the few-shot Examples block was removed — the model
  *     was reusing the examples' wording instead of describing the actual
- *     content. Deliberately NOT bumped: already-enriched images keep their
- *     tags and cached prompts keep their results.
+ *     content. The v4 category examples inside the rules (dragonfly/zebra/
+ *     tulip/person) were removed for the same reason. Deliberately NOT
+ *     bumped: already-enriched images keep their tags and cached prompts
+ *     keep their results.
  */
 export const SEARCH_ENRICHMENT_VERSION = 5;
 
@@ -301,8 +303,8 @@ export const SEARCH_ENRICHMENT_VERSION = 5;
  * for the worker, but the tester passes THIS copy as its explicit override —
  * so it must stay byte-identical to the module's TAGS_PROMPT, or the tester
  * would judge a different prompt than the worker runs. The prompt carries no
- * worked examples — the former few-shot block biased outputs toward its own
- * wording.
+ * worked examples or inline example phrases — the former few-shot block and
+ * the v4 category examples biased outputs toward their own wording.
  *
  * Editing this text must NOT bump SEARCH_ENRICHMENT_VERSION (see its POLICY
  * note): existing tags and cached prompt results are kept; only prompts never
@@ -326,9 +328,8 @@ Synonyms rules:
 - No more than 10 synonyms. Prefer quality over quantity: 5 strong synonyms beat 10 weak ones.
 
 Categories rules:
-- For the main subjects — the primary content of the image: people, animals, plants, objects, and settings — list the category class(es) a searcher would type, most specific useful class first: a dragonfly is an "insect" and an "animal", a zebra is a "mammal" and an "animal", a tulip is a "flower" and a "plant". Never settle for a class too broad to pick the image out of a search — a macro photo of a dragonfly tagged only "animal" would be lost among all animal images.
-- Add the broader class only when a search for it would plausibly want this image; skip background props and minor elements (a fox in a forest gets no category for the trees).
-- For people the useful class is "person" — re-describing the subject is a synonym, not a category.
+- For the main subjects — the primary content of the image — list the category class(es) a searcher would type, most specific useful class first. Never settle for a class too broad to pick the image out of a search.
+- Add the broader class only when a search for it would plausibly want this image; skip background props and minor elements.
 - Plain common words, 1-2 words each. No more than 4 categories. No category may duplicate a concept or a synonym.`;
 
 /** Hard cap on the auto-tag CONCEPT list — the chips shown in the UI (mirrors the module's MAX_TAGS_PER_IMAGE). */
@@ -337,7 +338,7 @@ export const MAX_TAGS_PER_IMAGE = 10;
 /** Hard cap on the auto-tag SYNONYM list — hidden search-only vocabulary, NOT bounded by the concept cap (mirrors the module's MAX_SYNONYMS_PER_IMAGE). */
 export const MAX_SYNONYMS_PER_IMAGE = 10;
 
-/** Hard cap on the auto-tag CATEGORY list — main-subject class terms, specific-first per the prompt (zebra → "mammal" and "animal"), search-only, merged after synonyms into the hidden vocabulary (mirrors the module's MAX_CATEGORIES_PER_IMAGE). */
+/** Hard cap on the auto-tag CATEGORY list — main-subject class terms, specific-first per the prompt (most specific useful class first, broader classes only when useful), search-only, merged after synonyms into the hidden vocabulary (mirrors the module's MAX_CATEGORIES_PER_IMAGE). */
 export const MAX_CATEGORIES_PER_IMAGE = 4;
 
 // ── Dynamic module loader ───────────────────────────────────────────
