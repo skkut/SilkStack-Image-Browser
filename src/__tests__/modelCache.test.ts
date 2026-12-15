@@ -88,7 +88,7 @@ describe('classifyModelFile', () => {
   });
 
   it('buckets non-model files (CDN/wasm runtime) as the shared runtime row', () => {
-    expect(classifyModelFile('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/lib/tvmjs.bundle.wasm')).toEqual({
+    expect(classifyModelFile('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/tvmjs.bundle.wasm')).toEqual({
       label: RUNTIME_LABEL,
       kind: 'other',
     });

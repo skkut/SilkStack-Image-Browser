@@ -12,6 +12,9 @@ vi.mock('../components/DevSemanticSearchTester', () => ({
 vi.mock('../components/DevVectorSimilarityTester', () => ({
   default: () => <div>Vector similarity tester</div>,
 }));
+vi.mock('../components/DevVisionTester', () => ({
+  default: () => <div>Vision tester</div>,
+}));
 
 import DevToolsShell from '../components/DevToolsShell';
 
@@ -54,6 +57,15 @@ describe('DevToolsShell', () => {
     expect(vector).toBeTruthy();
     expect(vector.style.display).not.toBe('none');
     // Lazy mount: the default tool is not mounted just because it exists.
+    expect(screen.queryByTestId('pane-semantic-search')).toBeNull();
+  });
+
+  it('opens the Vision tool and mounts it lazily', () => {
+    render(<DevToolsShell initialTool="vision" />);
+    const vision = screen.getByTestId('pane-vision');
+    expect(vision.style.display).not.toBe('none');
+    expect(screen.getByText('Vision tester')).toBeTruthy();
+    // Lazy mount: the default tool is not mounted until visited.
     expect(screen.queryByTestId('pane-semantic-search')).toBeNull();
   });
 

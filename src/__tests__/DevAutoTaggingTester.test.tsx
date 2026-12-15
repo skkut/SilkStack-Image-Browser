@@ -13,6 +13,7 @@ const state = vi.hoisted(() => {
     description: 'd',
     vram: '~2.3 GB',
     tier: 'low' as const,
+    capabilities: [] as string[],
   };
   const mid = {
     modelId: 'mid-trial-model',
@@ -20,13 +21,15 @@ const state = vi.hoisted(() => {
     description: 'd',
     vram: '~4 GB',
     tier: 'mid' as const,
+    capabilities: [] as string[],
   };
   const gemma = {
     modelId: 'gemma-4-e2b-test',
-    label: 'Gemma 4 E2B (community test)',
+    label: 'Gemma 4 E2B',
     description: 'd',
-    vram: '~5.4 GB',
+    vram: '~3.7 GB',
     tier: 'high' as const,
+    capabilities: ['vision'] as string[],
   };
   return {
     HERMES_ID,
@@ -115,9 +118,24 @@ describe('DevAutoTaggingTester model picker', () => {
     expect(optgroupLabels).toEqual(['Low VRAM', 'Mid VRAM', 'High VRAM']);
     expect(
       screen.getByRole('option', {
-        name: `${state.gemma.label} · ${state.gemma.vram}`,
+        name: `${state.gemma.label} · ${state.gemma.vram} · Vision`,
       }),
     ).toBeTruthy();
+    // Text-only options carry no capability suffix.
+    expect(
+      screen.getByRole('option', {
+        name: `${state.hermes.label} · ${state.hermes.vram}`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('shows the selected model capabilities (vision badge for capable models)', async () => {
+    render(<DevAutoTaggingTester />);
+    await waitFor(() => expect(state.getTagModelOptions).toHaveBeenCalled());
+    expect(screen.getByText(/Capabilities:/).parentElement?.textContent).toContain('Text only');
+
+    fireEvent.change(modelSelect(), { target: { value: state.gemma.modelId } });
+    expect(screen.getByText(/Capabilities:/).parentElement?.textContent).toContain('Vision');
   });
 
   it('loads the selected model; switching while loaded disposes and returns to idle', async () => {

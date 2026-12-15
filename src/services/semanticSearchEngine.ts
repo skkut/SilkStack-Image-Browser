@@ -85,6 +85,13 @@ export interface EmbeddingModelOption {
   description: string;
 }
 
+/**
+ * Non-text capabilities a chat model declares (mirrored from ai-intelligence's
+ * TagModelCapability). Vision calls are allowed only when the selected model
+ * includes 'vision'.
+ */
+export type TagModelCapability = 'vision';
+
 /** User-selectable auto-tagging chat model (Settings → AI Intelligence). */
 export interface TagModelOption {
   modelId: string;
@@ -94,6 +101,8 @@ export interface TagModelOption {
   /** VRAM tier for the Settings optgroup grouping: 'low' | 'mid' | 'high'. */
   tier: 'low' | 'mid' | 'high';
   description: string;
+  /** Extra capabilities beyond text (e.g. `['vision']`); absent/empty = text only. */
+  capabilities?: TagModelCapability[];
 }
 
 /**

@@ -45,8 +45,32 @@ declare module '@ai-images-browser/ai-intelligence' {
     dispose(): void;
   }
 
+  export interface VisionGenerateOptions {
+    maxTokens?: number;
+    temperature?: number;
+    systemPrompt?: string;
+  }
+
+  export class LLMVisionGenerator {
+    constructor(
+      modelId?: string,
+      onProgress?: (report: LoadProgressReport) => void,
+    );
+    readonly modelId: string;
+    initialize(): Promise<void>;
+    dispose(): void;
+    readonly lastRawResponse: string;
+    generateWithImage(
+      imageDataUrl: string,
+      prompt: string,
+      options?: VisionGenerateOptions,
+    ): Promise<string>;
+    generateText(prompt: string, options?: VisionGenerateOptions): Promise<string>;
+  }
+
   export const TAG_GENERATION_MODEL_ID: string;
   export const EMBEDDING_MODEL_ID: string;
+  export const GEMMA4_VISION_MODEL_ID: string;
   export const TAGS_PROMPT: string;
   export const MAX_TAGS_PER_IMAGE: number;
   export const MAX_SYNONYMS_PER_IMAGE: number;
@@ -186,7 +210,10 @@ declare module '@ai-images-browser/ai-intelligence' {
   export interface TagModelOption {
     modelId: string;
     label: string;
+    vram?: string;
+    tier?: 'low' | 'mid' | 'high';
     description: string;
+    capabilities?: string[];
   }
 
   export const EMBEDDING_MODEL_OPTIONS: EmbeddingModelOption[];

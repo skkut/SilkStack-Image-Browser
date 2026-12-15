@@ -36,7 +36,7 @@
     "SilkStack-cli": "./scripts/cli.ts"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "^0.2.77",
+    "@mlc-ai/web-llm": "^0.2.89",
     "archiver": "^7.0.1",
     "cbor-js": "^0.1.0",
     "chokidar": "^5.0.0",

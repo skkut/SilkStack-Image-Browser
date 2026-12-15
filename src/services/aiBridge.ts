@@ -66,6 +66,28 @@ export interface ILLMTagGenerator {
   generateFlatTags(prompt: string, systemPrompt?: string): Promise<string[]>;
 }
 
+/** Options for a single vision chat generation. */
+export interface IVisionGenerateOptions {
+  maxTokens?: number;
+  temperature?: number;
+  systemPrompt?: string;
+}
+
+/** Interface for vision chat (image → text and text → text via WebLLM). */
+export interface IVisionChatGenerator {
+  initialize(): Promise<void>;
+  dispose(): void;
+  readonly lastRawResponse: string;
+  /** Image → text: one completion with the image and prompt content parts. */
+  generateWithImage(
+    imageDataUrl: string,
+    prompt: string,
+    options?: IVisionGenerateOptions,
+  ): Promise<string>;
+  /** Text → text: one plain chat completion on the same engine. */
+  generateText(prompt: string, options?: IVisionGenerateOptions): Promise<string>;
+}
+
 /** Interface for text embedding generation (WebLLM/WebGPU). */
 export interface IEmbeddingProvider {
   readonly dimension: number;
@@ -200,6 +222,14 @@ export const TAG_GENERATION_MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 /** Model used for prompt embedding generation. */
 export const EMBEDDING_MODEL_ID = 'snowflake-arctic-embed-m-q0f32-MLC-b4';
+
+/**
+ * The first-party Gemma 4 E2B vision build (mirrors ai-intelligence's
+ * GEMMA4_VISION_MODEL_ID). Its custom web-llm record carries
+ * `model_manifest: "mlc-model-manifest.json"`, so the engine loads it through
+ * the artifact pipeline with an image adapter (768x768 → 256 soft tokens).
+ */
+export const GEMMA4_VISION_MODEL_ID = 'gemma-4-E2B-it-vision-q4f16_1-MLC';
 
 /**
  * The LEXICAL prompt-grouping bar — and ONLY the lexical one.
@@ -434,6 +464,50 @@ export async function createLLMTagGenerator(
     );
   } catch (err) {
     console.warn('[aiBridge] Failed to create LLMTagGenerator:', err);
+    return null;
+  }
+}
+
+/**
+ * Create the vision chat generator (Gemma 4 E2B vision via WebLLM).
+ * Returns `null` if the ai-intelligence module is unavailable or the user
+ * lacks a premium license.
+ *
+ * The dev tester passes skipMasterCheck: true for the same reason as
+ * createLLMTagGenerator — the dev-tools window is premium-gated at entry and
+ * loads only on an explicit button click; the master toggle governs the main
+ * app, not the testers.
+ */
+export async function createVisionChatGenerator(
+  modelId: string = GEMMA4_VISION_MODEL_ID,
+  onProgress?: (report: LoadProgressReport) => void,
+  opts?: {
+    skipPremiumCheck?: boolean;
+    /** DevVisionTester only — see createLLMTagGenerator's skipMasterCheck doc. */
+    skipMasterCheck?: boolean;
+    devicePreference?: AiDevicePreference;
+  },
+): Promise<IVisionChatGenerator | null> {
+  // Master switch: unconditional (except the dev-tester exception above).
+  if (!opts?.skipMasterCheck && !(await checkMasterEnabled())) return null;
+
+  // Premium gate: vision chat requires a valid license.
+  if (!opts?.skipPremiumCheck && !(await checkPremiumLicense())) return null;
+
+  const mod = await loadAiModule();
+  if (!mod) return null;
+
+  // Steer the WebGPU adapter before the engine requests one — the patch
+  // implementation lives in the module (gpu/gpuPreference.ts).
+  (mod as any).applyGpuPreference?.(opts?.devicePreference ?? 'auto');
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const LLMVisionGenerator = (mod as any).LLMVisionGenerator;
+    if (!LLMVisionGenerator) return null;
+    return new LLMVisionGenerator(modelId, onProgress) as IVisionChatGenerator;
+  } catch (err) {
+    console.warn('[aiBridge] Failed to create LLMVisionGenerator:', err);
     return null;
   }
 }

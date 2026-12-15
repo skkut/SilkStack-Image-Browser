@@ -6,6 +6,7 @@ import { HotkeySettings } from './HotkeySettings';
 import { AiModelCacheSection } from './AiModelCacheSection';
 import { PromptCacheSection } from './PromptCacheSection';
 import { CheckpointMappingSection } from './CheckpointMappingSection';
+import { formatTagModelCapabilities, formatTagModelOptionLabel } from '../utils/tagModelCapabilities';
 import AboutSilkCanvas from './AboutSilkCanvas';
 import { useImageStore } from '../store/useImageStore';
 import { isBaseModelLookupAvailable } from '../services/baseModelTable';
@@ -311,6 +312,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const effectiveTagModel = tagModelOptions?.some((o) => o.modelId === aiTagModel)
     ? aiTagModel
     : (tagModelOptions?.[0]?.modelId ?? '');
+  const selectedTagOption = tagModelOptions?.find((o) => o.modelId === effectiveTagModel) ?? null;
 
   // VRAM tier labels for the auto-tagging model list (optgroups).
   const TAG_TIER_LABELS: Record<string, string> = {
@@ -859,13 +861,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                 <optgroup key={tier} label={TAG_TIER_LABELS[tier]}>
                                   {tierOptions.map((option) => (
                                     <option key={option.modelId} value={option.modelId}>
-                                      {option.label} · {option.vram}
+                                      {formatTagModelOptionLabel(option)}
                                     </option>
                                   ))}
                                 </optgroup>
                               );
                             })}
                           </select>
+                        )}
+                        {selectedTagOption && (
+                          <p className="text-xs text-gray-500 mt-2">
+                            Capabilities:{' '}
+                            <span className="text-gray-400">
+                              {formatTagModelCapabilities(selectedTagOption.capabilities)}
+                            </span>
+                          </p>
                         )}
                         <p className="text-xs text-gray-600 mt-1">
                           Larger chat models give richer tags but load alongside the embedding model — leave VRAM headroom for both.

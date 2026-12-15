@@ -45,8 +45,8 @@ vi.mock('../services/semanticSearchEngine', () => ({
     { modelId: 'embed-384', dimension: 384, label: 'Arctic Embed S (384d)', vram: '~0.3 GB', description: 'light' },
   ]),
   getTagModelOptions: vi.fn().mockResolvedValue([
-    { modelId: 'tag-hermes', label: 'Hermes 3 3B', vram: '~2.0 GB', tier: 'mid', description: 'default' },
-    { modelId: 'tag-qwen', label: 'Qwen3 4B', vram: '~2.6 GB', tier: 'mid', description: 'big' },
+    { modelId: 'tag-hermes', label: 'Hermes 3 3B', vram: '~2.0 GB', tier: 'mid', description: 'default', capabilities: [] },
+    { modelId: 'tag-qwen', label: 'Qwen3 4B', vram: '~2.6 GB', tier: 'mid', description: 'big', capabilities: ['vision'] },
   ]),
 }));
 
@@ -867,6 +867,17 @@ describe('SettingsModal AI Intelligence section (model selection)', () => {
     });
 
     expect(useSettingsStore.getState().aiTagModel).toBe('tag-qwen');
+  });
+
+  it('marks model capabilities in the auto-tag picker and under the select', async () => {
+    await openAiSection();
+    const tag = screen.getByTestId('ai-tag-model-select') as HTMLSelectElement;
+    expect(tag.options[0].text).toBe('Hermes 3 3B · ~2.0 GB');
+    expect(tag.options[1].text).toBe('Qwen3 4B · ~2.6 GB · Vision');
+    expect(screen.getByText(/Capabilities:/).parentElement?.textContent).toContain('Text only');
+
+    fireEvent.change(tag, { target: { value: 'tag-qwen' } });
+    expect(screen.getByText(/Capabilities:/).parentElement?.textContent).toContain('Vision');
   });
 
   it('selects reflect persisted choices on open', async () => {

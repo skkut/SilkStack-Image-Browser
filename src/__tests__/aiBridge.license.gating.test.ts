@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   StackingEngine: vi.fn(),
   SharedMLEngine: vi.fn(),
   SemanticSearchEngine: vi.fn(),
+  LLMVisionGenerator: vi.fn(),
 }));
 
 // Vitest 4's file-backed localStorage can be inert on some machines (see the
@@ -61,6 +62,20 @@ vi.mock('@ai-images-browser/ai-intelligence', () => {
     dispose(): void {}
     get lastRawResponse(): string | null {
       return null;
+    }
+  }
+
+  class LLMVisionGenerator {
+    constructor(...args: unknown[]) {
+      mocks.LLMVisionGenerator(...args);
+    }
+    async initialize(): Promise<void> {}
+    dispose(): void {}
+    async generateWithImage(): Promise<string> {
+      return '';
+    }
+    async generateText(): Promise<string> {
+      return '';
     }
   }
 
@@ -158,6 +173,7 @@ vi.mock('@ai-images-browser/ai-intelligence', () => {
 
   return {
     LLMTagGenerator,
+    LLMVisionGenerator,
     TagGenerator,
     WebLLMEmbeddingProvider,
     StackingEngine,
@@ -256,6 +272,13 @@ describe('aiBridge — premium gating without a license', () => {
         expect(tagger).toBeNull();
         expect(mocks.TagGenerator).not.toHaveBeenCalled();
       });
+
+      it('createVisionChatGenerator returns null and never touches the closed-source module', async () => {
+        const { createVisionChatGenerator } = await import('../services/aiBridge');
+        const generator = await createVisionChatGenerator();
+        expect(generator).toBeNull();
+        expect(mocks.LLMVisionGenerator).not.toHaveBeenCalled();
+      });
     });
   }
 });
@@ -279,6 +302,16 @@ describe('aiBridge — premium features with a license', () => {
         expect(llm).not.toBeNull();
         expect(mocks.LLMTagGenerator).toHaveBeenCalledTimes(1);
         expect(mocks.LLMTagGenerator).toHaveBeenCalledWith('model-x', undefined);
+      });
+
+      it('createVisionChatGenerator constructs the closed-source vision generator', async () => {
+        const { createVisionChatGenerator, GEMMA4_VISION_MODEL_ID } = await import('../services/aiBridge');
+        const onProgress = vi.fn();
+        const generator = await createVisionChatGenerator(undefined, onProgress);
+
+        expect(generator).not.toBeNull();
+        expect(mocks.LLMVisionGenerator).toHaveBeenCalledTimes(1);
+        expect(mocks.LLMVisionGenerator).toHaveBeenCalledWith(GEMMA4_VISION_MODEL_ID, onProgress);
       });
 
       it('createEmbeddingProvider constructs the closed-source embedding provider', async () => {

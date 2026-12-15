@@ -12,6 +12,7 @@ import {
 } from '../services/aiBridge';
 import { getTagModelOptions } from '../services/semanticSearchEngine';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { formatTagModelCapabilities, formatTagModelOptionLabel } from '../utils/tagModelCapabilities';
 
 /** idle = mounted but the model has NOT been loaded (explicit button). */
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -144,6 +145,7 @@ export default function DevAutoTaggingTester() {
     modelOptions.some((o) => o.modelId === selectedModelId)
       ? selectedModelId
       : (modelOptions[0]?.modelId ?? TAG_GENERATION_MODEL_ID);
+  const effectiveModelOption = modelOptions.find((o) => o.modelId === effectiveModelId) ?? null;
 
   /**
    * Model picker change. While a model is loaded ('ready'), switching models
@@ -364,7 +366,7 @@ export default function DevAutoTaggingTester() {
                     <optgroup key={tier} label={TAG_TIER_LABELS[tier]}>
                       {tierOptions.map((option) => (
                         <option key={option.modelId} value={option.modelId}>
-                          {option.label} · {option.vram}
+                          {formatTagModelOptionLabel(option)}
                         </option>
                       ))}
                     </optgroup>
@@ -372,6 +374,14 @@ export default function DevAutoTaggingTester() {
                 })
               )}
             </select>
+            {effectiveModelOption && (
+              <p className={`${helperClass} mt-2`}>
+                Capabilities:{' '}
+                <span className="text-gray-300">
+                  {formatTagModelCapabilities(effectiveModelOption.capabilities)}
+                </span>
+              </p>
+            )}
             <p className={`${helperClass} mt-2`}>
               {loadState === 'ready'
                 ? 'Switching models unloads the current one — click "Load models" to use the new model.'
