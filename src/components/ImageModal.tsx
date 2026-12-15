@@ -3484,7 +3484,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
     const shouldDelete =
       !confirmOnDelete ||
       window.confirm(
-        "Are you sure you want to delete this image? This action cannot be undone.",
+        "Are you sure you want to delete this image? You can undo the last delete with Undo (Ctrl+Z) while the file is still in the trash.",
       );
 
     if (shouldDelete) {
@@ -3509,7 +3509,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         // The picture is about to be replaced by its neighbour (or the window
         // closed), so this toast is the only account of what was just removed.
         showActionNotice(
-          `Deleted "${imageToDelete.name}"`,
+          `Deleted "${imageToDelete.name}" — Ctrl+Z to undo`,
           "danger",
           Trash2,
         );

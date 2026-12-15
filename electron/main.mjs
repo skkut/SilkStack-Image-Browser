@@ -27,6 +27,7 @@ import { relocateCacheRecord } from "./cacheRelocation.mjs";
 import { pruneCacheEntries } from "./cachePruner.mjs";
 import { destinationName } from "./moveDestination.mjs";
 import { dragFilePaths } from "./dragFiles.mjs";
+import { restoreTrashedFiles } from "./trashRestore.mjs";
 import {
   classifyThumbnailSource,
   parseThumbnailKey,
@@ -3901,6 +3902,67 @@ function setupFileOperationHandlers() {
       return await operation;
     } finally {
       trashInFlight.delete(filePath);
+    }
+  });
+
+  // Restore files from the OS trash (undo of a delete). Each request names
+  // the file's original absolute path; `trashRestore.mjs` locates the matching
+  // trash entry for this platform and moves it back without overwriting. Only
+  // paths inside the library folders the user has opened may be restored.
+  ipcMain.handle("restore-trashed-files", async (event, requests) => {
+    try {
+      if (!Array.isArray(requests) || requests.length === 0) {
+        return { success: true, results: [] };
+      }
+
+      const results = new Array(requests.length);
+      const validRequests = [];
+      const validIndices = [];
+      requests.forEach((request, index) => {
+        const originalPath =
+          typeof request?.originalPath === "string" ? request.originalPath : "";
+        if (
+          !originalPath ||
+          !path.isAbsolute(originalPath) ||
+          !isPathAllowed(originalPath)
+        ) {
+          results[index] = {
+            originalPath,
+            success: false,
+            code: "denied",
+            error:
+              "Access denied: Cannot restore files outside of the allowed directories.",
+          };
+          return;
+        }
+        validRequests.push({
+          originalPath,
+          ...(typeof request?.trashedAt === "number"
+            ? { trashedAt: request.trashedAt }
+            : {}),
+        });
+        validIndices.push(index);
+      });
+
+      if (validRequests.length > 0) {
+        const restored = await restoreTrashedFiles(validRequests);
+        validIndices.forEach((index, position) => {
+          results[index] = restored[position];
+        });
+      }
+
+      return { success: true, results };
+    } catch (error) {
+      console.error("Error restoring trashed files:", error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Any child window's Ctrl+Z: the undo stack lives in the main window's
+  // store, so the child asks for the gesture and this forwards it there.
+  ipcMain.on("request-undo", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("undo-requested");
     }
   });
 

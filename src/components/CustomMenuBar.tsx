@@ -76,12 +76,12 @@ const CustomMenuBar: React.FC<CustomMenuBarProps> = ({
         { label: 'Add Folder...', shortcut: 'Ctrl+O', onClick: () => onAddFolder() },
         { label: 'Reload', shortcut: 'Ctrl+R', onClick: () => window.location.reload() },
         { type: 'separator' } as MenuItem,
-        ...(premiumActive
-          ? [
-              { label: 'Undo', shortcut: 'Ctrl+Z', onClick: () => onUndo?.(), disabled: !hasUndo } as MenuItem,
-              { type: 'separator' as const } as MenuItem,
-            ]
-          : []),
+        // Always offered: file-delete undo is a core file operation and works
+        // without a licence; stack merge/unmerge undo stays licence-gated in
+        // the store, so the item is simply inert for a free user until a
+        // delete lands on the stack.
+        { label: 'Undo', shortcut: 'Ctrl+Z', onClick: () => onUndo?.(), disabled: !hasUndo } as MenuItem,
+        { type: 'separator' } as MenuItem,
         { label: 'Settings', shortcut: 'Ctrl+,', onClick: () => onOpenSettings('general') },
         { type: 'separator' } as MenuItem,
         { label: 'Exit', shortcut: 'Alt+F4', onClick: () => (window as any).electronAPI?.exitApp() },

@@ -325,6 +325,12 @@ const CollectionWindow: React.FC = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        if (isTextEntryTarget(event.target)) return;
+        event.preventDefault();
+        window.electronAPI?.requestUndo?.();
+        return;
+      }
       if (event.key !== 'Escape') return;
       if (isTextEntryTarget(event.target)) return;
       // Escape leaves an open stack drill-down back to the collection first;
@@ -404,7 +410,7 @@ const CollectionWindow: React.FC = () => {
 
     if (useSettingsStore.getState().confirmOnDelete) {
       const what = targets.length === 1 ? 'this image' : `${targets.length} images`;
-      if (!window.confirm(`Are you sure you want to delete ${what}? This action cannot be undone.`)) {
+      if (!window.confirm(`Are you sure you want to delete ${what}? You can undo the last delete with Undo (Ctrl+Z) while the files are still in the trash.`)) {
         return;
       }
     }

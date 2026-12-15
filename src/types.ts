@@ -18,6 +18,25 @@ export interface ElectronAPI {
   trashFile: (
     filename: string,
   ) => Promise<{ success: boolean; error?: string }>;
+  /**
+   * Move files back from the OS trash (undo of a delete). Each request names
+   * the original absolute path; results are returned in request order.
+   */
+  restoreTrashedFiles: (
+    requests: Array<{ originalPath: string; trashedAt?: number }>,
+  ) => Promise<{
+    success: boolean;
+    results?: Array<{
+      originalPath: string;
+      success: boolean;
+      error?: string;
+      code?: 'not-found' | 'exists' | 'denied' | 'failed' | 'unsupported';
+    }>;
+    error?: string;
+  }>;
+  /** Child window Ctrl+Z — asks the main window to run its undo stack. */
+  requestUndo: () => void;
+  onUndoRequested: (callback: () => void) => () => void;
   renameFile: (
     oldName: string,
     newName: string,

@@ -159,5 +159,23 @@ describe.skipIf(!import.meta.env.VITE_AI_FEATURES_AVAILABLE)(
 
       expect(onOpenSettings).toHaveBeenCalledWith('about');
     });
+
+    it('offers Undo without a licence — file-delete undo is a core action', () => {
+      const onUndo = vi.fn();
+      render(
+        <CustomMenuBar
+          onOpenSettings={vi.fn()}
+          onAddFolder={vi.fn()}
+          onToggleView={vi.fn()}
+          onUndo={onUndo}
+          hasUndo={true}
+        />,
+      );
+
+      fireEvent.mouseDown(screen.getByText('File'));
+      fireEvent.mouseDown(screen.getByText('Undo'));
+
+      expect(onUndo).toHaveBeenCalledTimes(1);
+    });
   },
 );

@@ -132,6 +132,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getTheme: () => ipcRenderer.invoke('get-theme'),
   getSystemDateFormat: () => ipcRenderer.invoke('get-system-date-format'),
   trashFile: (filePath) => ipcRenderer.invoke('trash-file', filePath),
+  restoreTrashedFiles: (requests) => ipcRenderer.invoke('restore-trashed-files', requests),
+  requestUndo: () => ipcRenderer.send('request-undo'),
+  onUndoRequested: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('undo-requested', handler);
+    return () => {
+      ipcRenderer.removeListener('undo-requested', handler);
+    };
+  },
   renameFile: (oldPath, newPath) => ipcRenderer.invoke('rename-file', oldPath, newPath),
   setCurrentDirectory: (dirPath) => ipcRenderer.invoke('set-current-directory', dirPath),
   updateAllowedPaths: (paths) => ipcRenderer.invoke('update-allowed-paths', paths),

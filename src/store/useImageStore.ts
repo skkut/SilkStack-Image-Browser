@@ -11,7 +11,7 @@ import {
   rekeyAnnotations,
 } from '../services/imageAnnotationsStorage';
 
-import { normalizePath } from '../utils/pathUtils';
+import { normalizePath, isAbsolutePath, joinPathPreservingCase } from '../utils/pathUtils';
 import { createFolderVisibilityPredicate } from '../utils/folderVisibility';
 import { getAspectRatio as getImageAspectRatio } from '../utils/imageUtils';
 import { getMegapixels } from '../utils/megapixels';
@@ -1024,8 +1024,16 @@ export function applySemanticMerge(
 }
 
 // ── Undo stack (session-only) ───────────────────────────────────────────
-// Captures pre-merge annotation snapshots so Ctrl+Z can restore them.
-interface UndoEntry {
+// The last actions the user can take back with Ctrl+Z / File → Undo. Entries
+// are a discriminated union so one LIFO stack preserves "last action":
+//
+//   'annotations' — pre-merge / pre-unmerge snapshots for stack operations
+//                   (premium; restoring them still requires the AI gate).
+//   'delete'      — files moved to the OS trash, with the annotation record
+//                   captured before removal so favorites/tags/stack membership
+//                   return when the files are restored and re-indexed.
+interface AnnotationUndoEntry {
+  kind: 'annotations';
   description: string;
   previousAnnotations: Array<{
     imageId: string;
@@ -1034,8 +1042,38 @@ interface UndoEntry {
     isSimilarityAnalyzed?: boolean;
   }>;
 }
+
+interface DeleteUndoRecord {
+  id: string;
+  name: string;
+  directoryId: string;
+  lastModified?: number;
+  /** Annotation snapshot taken before `removeImage(s)` cleared it. */
+  annotation?: ImageAnnotations;
+}
+
+interface DeleteUndoEntry {
+  kind: 'delete';
+  description: string;
+  records: DeleteUndoRecord[];
+}
+
+type UndoEntry = AnnotationUndoEntry | DeleteUndoEntry;
 const __undoStack: UndoEntry[] = [];
 const MAX_UNDO_STACK = 20;
+
+export interface UndoResult {
+  /** Something was actually undone (annotations restored or files undeleted). */
+  performed: boolean;
+  kind?: 'annotations' | 'delete';
+  /**
+   * Directory ids whose files were restored on disk and must be rescanned so
+   * the library picks them up again (the caller owns the loader).
+   */
+  restoredDirectoryIds?: string[];
+  restoredCount?: number;
+  failedCount?: number;
+}
 
 /**
  * Restore the last detected WebGPU adapter (Settings → AI Intelligence).
@@ -1349,6 +1387,25 @@ interface ImageState {
   removeImage: (imageId: string) => void;
   removeImages: (imageIds: string[]) => void;
   removeImagesByPaths: (paths: string[]) => void;
+  /**
+   * Remember a batch of image deletions for Ctrl+Z. Call while the images and
+   * their annotations are still in the store (before `removeImage(s)` drops
+   * both); the files have already been moved to the OS trash and Undo asks the
+   * main process to put them back.
+   */
+  recordDeletedImagesForUndo: (
+    images: ReadonlyArray<
+      Pick<IndexedImage, 'id' | 'name' | 'directoryId' | 'lastModified'>
+    >,
+    options?: {
+      /**
+       * Annotation map snapshot taken BEFORE the delete started. Pass this for
+       * a batch whose file operations allow the watcher's debounced deletion
+       * pass to clear annotations mid-loop.
+       */
+      annotations?: ReadonlyMap<string, ImageAnnotations>;
+    },
+  ) => void;
   updateImage: (imageId: string, newName: string) => void;
   /**
    * Preserve an image's derived data across an in-app move/rename.
@@ -1486,7 +1543,7 @@ interface ImageState {
    * own selection only clears it on a real change.
    */
   unmergeImagesFromStack: (imageIds: readonly string[]) => Promise<boolean>;
-  tryUndo: () => Promise<boolean>;
+  tryUndo: () => Promise<UndoResult>;
   /**
    * LEXICAL similarity pass — the hybrid Jaccard/Levenshtein clustering.
    * Runs in BOTH pipeline branches (it is no longer the semantic-off
@@ -3177,6 +3234,31 @@ export const useImageStore = create<ImageState>((set, get) => {
                 const remainingImages = withClearedAnnotations.images.filter(img => img.id !== imageId);
                 return _updateState(withClearedAnnotations, remainingImages);
             });
+        },
+
+        recordDeletedImagesForUndo: (images, options) => {
+            const sourceAnnotations = options?.annotations ?? get().annotations;
+            const records: DeleteUndoRecord[] = [];
+            for (const image of images) {
+                if (!image?.id || !image?.directoryId) continue;
+                records.push({
+                    id: image.id,
+                    name: image.name,
+                    directoryId: image.directoryId,
+                    lastModified: image.lastModified,
+                    annotation: sourceAnnotations.get(image.id),
+                });
+            }
+            if (records.length === 0) return;
+            __undoStack.push({
+                kind: 'delete',
+                description: `Delete ${records.length} image${records.length > 1 ? 's' : ''}`,
+                records,
+            });
+            while (__undoStack.length > MAX_UNDO_STACK) {
+                __undoStack.shift();
+            }
+            set({ undoAvailable: __undoStack.length > 0 });
         },
 
         updateImage: (imageId, newName) => {
@@ -5719,7 +5801,7 @@ export const useImageStore = create<ImageState>((set, get) => {
             if (involvedImageIds.size < 2) return;
 
             // ── 1a. Save pre-merge snapshot for Ctrl+Z undo ───────────────
-            const preMergeSnapshot: UndoEntry['previousAnnotations'] = [];
+            const preMergeSnapshot: AnnotationUndoEntry['previousAnnotations'] = [];
             for (const imageId of involvedImageIds) {
                 const ann = annotations.get(imageId);
                 preMergeSnapshot.push({
@@ -5781,6 +5863,7 @@ export const useImageStore = create<ImageState>((set, get) => {
 
                 // Push undo entry only after persistence succeeds
                 __undoStack.push({
+                    kind: 'annotations',
                     description: `Merge ${involvedImageIds.size} images into stack`,
                     previousAnnotations: preMergeSnapshot,
                 });
@@ -5830,7 +5913,7 @@ export const useImageStore = create<ImageState>((set, get) => {
             if (imageIds.length === 0) return false;
 
             // Save pre-unmerge snapshot for Ctrl+Z undo
-            const preUnmergeSnapshot: UndoEntry['previousAnnotations'] = [];
+            const preUnmergeSnapshot: AnnotationUndoEntry['previousAnnotations'] = [];
             for (const imageId of imageIds) {
                 const ann = annotations.get(imageId);
                 preUnmergeSnapshot.push({
@@ -5877,6 +5960,7 @@ export const useImageStore = create<ImageState>((set, get) => {
 
                 // Push undo entry
                 __undoStack.push({
+                    kind: 'annotations',
                     description: `Unmerge ${updatedAnnotations.length} image${updatedAnnotations.length > 1 ? 's' : ''} from stack`,
                     previousAnnotations: preUnmergeSnapshot,
                 });
@@ -5932,15 +6016,119 @@ export const useImageStore = create<ImageState>((set, get) => {
         },
 
         /**
-         * Undo the most recent merge by restoring the pre-merge annotation
-         * snapshot.  Returns true if an undo was performed, false if the
-         * undo stack is empty.
+         * Undo the most recent action on the session stack: put back files
+         * that were deleted to the OS trash, or restore the pre-merge /
+         * pre-unmerge annotation snapshot of a stack operation.
          */
-        tryUndo: async (): Promise<boolean> => {
-            if (!isAiFeaturesEnabled()) return false;
-            const entry = __undoStack.pop();
-            if (!entry) return false;
+        tryUndo: async (): Promise<UndoResult> => {
+            const top = __undoStack[__undoStack.length - 1];
+            if (!top) return { performed: false };
+            // Stack-merge undo remains premium; file-delete undo is a core
+            // file operation and stays available without a licence.
+            if (top.kind !== 'delete' && !isAiFeaturesEnabled()) {
+                return { performed: false };
+            }
+            __undoStack.pop();
 
+            if (top.kind === 'delete') {
+                const records = top.records;
+                const restoreApi =
+                    typeof window !== 'undefined' ? window.electronAPI : undefined;
+                if (!restoreApi?.restoreTrashedFiles) {
+                    set({ undoAvailable: __undoStack.length > 0 });
+                    get().setError('Restoring deleted files is only available in the desktop app.');
+                    return { performed: false, kind: 'delete' };
+                }
+
+                const requests = records.map((record) => ({
+                    originalPath: isAbsolutePath(record.name)
+                        ? record.name
+                        : joinPathPreservingCase(record.directoryId, record.name),
+                }));
+
+                let response: Awaited<ReturnType<typeof restoreApi.restoreTrashedFiles>>;
+                try {
+                    response = await restoreApi.restoreTrashedFiles(requests);
+                } catch (err) {
+                    // Unexpected IPC failure: keep the entry so the user can retry.
+                    __undoStack.push(top);
+                    set({ undoAvailable: true });
+                    get().setError(
+                        `Failed to restore deleted files: ${err instanceof Error ? err.message : 'Unknown error'}`,
+                    );
+                    return { performed: false, kind: 'delete' };
+                }
+                if (!response?.success) {
+                    __undoStack.push(top);
+                    set({ undoAvailable: true });
+                    get().setError(
+                        `Failed to restore deleted files: ${response?.error ?? 'Unknown error'}`,
+                    );
+                    return { performed: false, kind: 'delete' };
+                }
+
+                const outcomes = Array.isArray(response.results) ? response.results : [];
+                const restoredRecords: DeleteUndoRecord[] = [];
+                const failures: string[] = [];
+                const restoredDirectoryIds = new Set<string>();
+                records.forEach((record, index) => {
+                    const outcome = outcomes[index];
+                    if (outcome?.success) {
+                        restoredRecords.push(record);
+                        restoredDirectoryIds.add(record.directoryId);
+                    } else {
+                        failures.push(
+                            `${record.name}: ${outcome?.error ?? 'The file could not be restored.'}`,
+                        );
+                    }
+                });
+
+                // Put the user's curation back before the rescan re-adds the
+                // files: the annotation map is what `_updateState` merges into
+                // freshly indexed rows. Semantic vectors were deleted with the
+                // image, so re-open the semantic gate for the re-index.
+                const restoredAnnotations: ImageAnnotations[] = [];
+                for (const record of restoredRecords) {
+                    if (!record.annotation) continue;
+                    restoredAnnotations.push({
+                        ...record.annotation,
+                        isSemanticIndexed: false,
+                        updatedAt: Date.now(),
+                    });
+                }
+                if (restoredAnnotations.length > 0) {
+                    try {
+                        const { bulkSaveAnnotations } = await import('../services/imageAnnotationsStorage');
+                        await bulkSaveAnnotations(restoredAnnotations);
+                    } catch (err) {
+                        console.warn('[tryUndo] Failed to persist restored annotations:', err);
+                    }
+                    set((state) => {
+                        const newAnnotations = new Map(state.annotations);
+                        for (const annotation of restoredAnnotations) {
+                            newAnnotations.set(annotation.imageId, annotation);
+                        }
+                        return { annotations: newAnnotations };
+                    });
+                }
+
+                if (failures.length > 0) {
+                    get().setError(
+                        `Could not restore ${failures.length} deleted file${failures.length > 1 ? 's' : ''}: ${failures.join('; ')}`,
+                    );
+                }
+                set({ undoAvailable: __undoStack.length > 0 });
+
+                return {
+                    performed: restoredRecords.length > 0,
+                    kind: 'delete',
+                    restoredDirectoryIds: Array.from(restoredDirectoryIds),
+                    restoredCount: restoredRecords.length,
+                    failedCount: failures.length,
+                };
+            }
+
+            const entry = top;
             const state = get();
             const { annotations } = state;
 
@@ -5970,7 +6158,10 @@ export const useImageStore = create<ImageState>((set, get) => {
                 newAnnotations.set(snap.imageId, restored);
             }
 
-            if (restoredAnnotations.length === 0) return false;
+            if (restoredAnnotations.length === 0) {
+                set({ undoAvailable: __undoStack.length > 0 });
+                return { performed: false, kind: 'annotations' };
+            }
 
             // Persist the restored annotations
             try {
@@ -5980,7 +6171,7 @@ export const useImageStore = create<ImageState>((set, get) => {
                 console.error('[tryUndo] Failed to persist restored annotations:', err);
                 // Put the entry back so the user can retry
                 __undoStack.push(entry);
-                return false;
+                return { performed: false, kind: 'annotations' };
             }
 
             // An undo performed inside a stack view needs no re-add pass: the
@@ -6002,7 +6193,7 @@ export const useImageStore = create<ImageState>((set, get) => {
                 undoAvailable: __undoStack.length > 0,
             });
 
-            return true;
+            return { performed: true, kind: 'annotations' };
         },
 
         /**

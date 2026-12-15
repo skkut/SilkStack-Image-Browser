@@ -217,11 +217,15 @@ export function useImageSelection() {
         try {
             const confirmOnDelete = useSettingsStore.getState().confirmOnDelete;
             if (confirmOnDelete) {
-                const confirmMessage = `Are you sure you want to delete ${selectedImages.size} image(s)?`;
+                const confirmMessage = `Are you sure you want to delete ${selectedImages.size} image(s)? You can undo the last delete with Undo (Ctrl+Z) while the files are still in the trash.`;
                 if (!window.confirm(confirmMessage)) return;
             }
 
             const imagesToDelete = Array.from(selectedImages);
+            // The delete loop awaits one trash operation per file; the watcher's
+            // debounced deletion pass can clear annotations for the early files
+            // while later ones are still being trashed, so capture the map now.
+            const annotationsBeforeDelete = useImageStore.getState().annotations;
             const deletedImages: IndexedImage[] = [];
             for (const imageId of imagesToDelete) {
                 const image = images.find(img => img.id === imageId);
@@ -229,7 +233,6 @@ export function useImageSelection() {
                     try {
                         const result = await FileOperations.deleteFile(image);
                         if (result.success) {
-                            removeImage(imageId);
                             deletedImages.push(image);
                         } else {
                             setError(`Failed to delete ${image.name}: ${result.error}`);
@@ -237,6 +240,17 @@ export function useImageSelection() {
                     } catch (err) {
                         setError(`Error deleting ${image.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
                     }
+                }
+            }
+
+            if (deletedImages.length > 0) {
+                // Snapshot the whole batch for Ctrl+Z before the store drops the
+                // images and their annotations.
+                useImageStore
+                    .getState()
+                    .recordDeletedImagesForUndo(deletedImages, { annotations: annotationsBeforeDelete });
+                for (const image of deletedImages) {
+                    removeImage(image.id);
                 }
             }
 

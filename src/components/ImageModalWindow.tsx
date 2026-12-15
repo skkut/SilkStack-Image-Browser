@@ -69,6 +69,19 @@ const ImageModalWindow: React.FC = () => {
     if (imageName) document.title = `Image: ${imageName}`;
   }, [imageName]);
 
+  // Ctrl+Z (⌘Z) asks the main window to run its undo stack (delete undo).
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable) return;
+      event.preventDefault();
+      window.electronAPI?.requestUndo?.();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   // Helper: reconstruct an IndexedImage with a mock handle for Electron
   const reconstructImage = (raw: any): IndexedImage => ({
     ...raw,

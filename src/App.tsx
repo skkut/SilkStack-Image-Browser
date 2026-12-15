@@ -74,6 +74,30 @@ export default function App() {
   // Same live-refresh contract for popped-out Album / Lens windows.
   useCollectionWindowSync();
 
+  // Undo (Ctrl+Z / File → Undo): the store restores the last stack snapshot
+  // or undeletes files from the OS trash. File undo also needs the affected
+  // folders rescanned so the restored images rejoin the library; the store
+  // deliberately doesn't own the loader hook, so the refresh happens here.
+  const handleUndo = useCallback(async () => {
+    const result = await useImageStore.getState().tryUndo();
+    if (result.kind !== 'delete' || !result.restoredDirectoryIds?.length) return;
+    for (const directoryId of result.restoredDirectoryIds) {
+      try {
+        await handleUpdateFolder(directoryId);
+      } catch (error) {
+        console.error(`[Undo] Failed to refresh directory ${directoryId}:`, error);
+      }
+    }
+    if ((result.restoredCount ?? 0) > 0 && (result.failedCount ?? 0) === 0) {
+      if (!useImageStore.getState().error) {
+        const count = result.restoredCount ?? 0;
+        useImageStore.getState().setSuccess(
+          count === 1 ? 'Restored the deleted image.' : `Restored ${count} deleted images.`,
+        );
+      }
+    }
+  }, [handleUpdateFolder]);
+
   // --- Zustand Store State (Granular Selectors for Performance) ---
   // Data selectors
   const filteredImages = useImageStore((state) => state.filteredImages);
@@ -510,12 +534,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  // Ctrl+Z: Undo last merge
+  // Ctrl+Z: Undo last action (stack merge/unmerge or file delete)
   useEffect(() => {
-    if (!import.meta.env.VITE_AI_FEATURES_AVAILABLE) return;
-
     const handler = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.shiftKey || e.key !== 'z') return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
 
       // Don't intercept when the user is typing in an input
       const tag = (e.target as HTMLElement)?.tagName;
@@ -525,11 +547,11 @@ export default function App() {
       if (document.querySelector('[role="dialog"]')) return;
 
       e.preventDefault();
-      useImageStore.getState().tryUndo();
+      void handleUndo();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [handleUndo]);
 
   // Initialize the cache manager on startup
   useEffect(() => {
@@ -1135,6 +1157,12 @@ export default function App() {
 
   // --- Memoized Callbacks for UI ---
   const handleImageDeleted = useCallback((imageId: string) => {
+    const store = useImageStore.getState();
+    const image = store.images.find(img => img.id === imageId);
+    if (image) {
+      // Record before removeImage drops the image and its annotation snapshot.
+      store.recordDeletedImagesForUndo([image]);
+    }
     removeImage(imageId);
     // Only close modal if the deleted image is still the one currently selected
     // (This allows ImageModal to navigate to next image BEFORE deletion without App closing it)
@@ -1376,7 +1404,9 @@ export default function App() {
 
         // One store write for the batch: `removeImages` clears the annotations
         // and pipeline stamps of every removed id and recomputes the derived
-        // filters once, rather than once per image.
+        // filters once, rather than once per image. Record the batch for Ctrl+Z
+        // first, while its annotations are still in the store.
+        store.recordDeletedImagesForUndo(deletedImages);
         store.removeImages(deletedImages.map((image) => image.id));
         store.deselectImages(action.imageIds);
         if (store.selectedImage && deletedIds.has(store.selectedImage.id)) {
@@ -1403,6 +1433,15 @@ export default function App() {
       void applyChildWindowAction(action);
     });
   }, [applyChildWindowAction]);
+
+  // A child window's Ctrl+Z is forwarded by the main process: the undo stack
+  // is owned by this window's store, so the gesture runs here.
+  useEffect(() => {
+    if (!window.electronAPI?.onUndoRequested) return;
+    return window.electronAPI.onUndoRequested(() => {
+      void handleUndo();
+    });
+  }, [handleUndo]);
 
   // Listen for viewer window closed — only reset selectedImage when all viewer windows are gone
   useEffect(() => {
@@ -1729,7 +1768,7 @@ export default function App() {
         onOpenSettings={(tab) => handleOpenSettings(tab || 'general')}
         onAddFolder={handleSelectFolder}
         onToggleView={toggleViewMode}
-        onUndo={() => useImageStore.getState().tryUndo()}
+        onUndo={() => void handleUndo()}
         hasUndo={undoAvailable}
         isSidebarCollapsed={isSidebarCollapsed}
         hasDirectories={hasDirectories}
