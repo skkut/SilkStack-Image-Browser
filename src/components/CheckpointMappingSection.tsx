@@ -41,7 +41,7 @@ import {
  * **The list below is deliberately shorter than that dropdown.** What was taken
  * out, and the rule for keeping it out, is in `EXCLUDED_BASE_MODELS`.
  *
- * Last verified against Civitai's filter dropdown: 2026-10-16.
+ * Last verified against Civitai's filter dropdown: 2026-12-15.
  */
 export const STANDARD_BASE_MODEL_GROUPS: Array<{ label: string; options: string[] }> = [
   { label: 'Anima', options: ['Anima'] },
@@ -65,10 +65,12 @@ export const STANDARD_BASE_MODEL_GROUPS: Array<{ label: string; options: string[
       'Flux.3 Klein-base',
       'Flux 3 Video',
     ],
-  },  
+  },
+  { label: 'OpenMOSS', options: ['MOSS Image'] },
+  { label: 'Bria AI', options: ['Fibo 2.0'] },
   { label: 'HiDream', options: ['HiDream', 'HiDream-O1'] },
   { label: 'Tencent', options: ['Hunyuan 1', 'Hunyuan Video'] },
-  { label: 'Ideogram', options: ['Ideogram 4.0'] },
+  { label: 'Ideogram', options: ['Ideogram 4.0', 'Ideogram 4.6'] },
   { label: 'Boogu', options: ['Boogu'] },
   { label: 'SDXL Community', options: ['Illustrious', 'NoobAI'] },
   { label: 'Krea AI', options: ['Krea 2', 'Krea 2 Turbo'] },
@@ -84,6 +86,7 @@ export const STANDARD_BASE_MODEL_GROUPS: Array<{ label: string; options: string[
   {
     label: 'Alibaba',
     options: [
+      'HappyWan',
       'Qwen',
       'Qwen 2',
       'Qwen 2.1',
@@ -123,7 +126,7 @@ export const STANDARD_BASE_MODEL_GROUPS: Array<{ label: string; options: string[
     label: 'inclusionAI',
     options: ['Ming Image Design 0.1', 'Ming Image Design Layer 0.1'],
   },
-  { label: 'MiniMax', options: ['MiniMax H3', 'MiniMax Music 3'] },
+  { label: 'MiniMax', options: ['MiniMax H3', 'MiniMax H3 Image'] },
 ];
 
 const STANDARD_SET = new Set(STANDARD_BASE_MODEL_GROUPS.flatMap((group) => group.options));
@@ -136,12 +139,15 @@ const STANDARD_SET = new Set(STANDARD_BASE_MODEL_GROUPS.flatMap((group) => group
  * of any refresh — the guard test in `checkpointMappingSection.test.tsx` turns a
  * forgotten one into a failure rather than a silent re-appearance in the picker.
  *
- * Two separate removals, both 2026-10-16:
+ * Two separate removals, both 2026-10-16 (plus `YuE2` and `MiniMax Music 3`,
+ * removed 2026-12-15):
  *
- *   - **Eight entries the picker has no use for** — `AuraFlow`, `CogVideoX`,
+ *   - **Nine entries the picker has no use for** — `AuraFlow`, `CogVideoX`,
  *     `Grok`, `HappyHorse` (not architectures this app is expected to meet) and
- *     `Kolors`, `ACE Audio`, `Sonilo` (audio / speciality models that will never
- *     sit behind an image). Their whole groups went with them.
+ *     `Kolors`, `ACE Audio`, `Sonilo`, `YuE2`, `MiniMax Music 3` (audio /
+ *     speciality models that will never sit behind an image). Their whole
+ *     groups went with them, except `MiniMax Music 3`, trimmed from a group
+ *     that still carries image/video entries.
  *   - **The `Legacy` group** — seven values Civitai's API still filters on but
  *     its UI has retired: `SD 2.1 768`, `SDXL 0.9`, `SDXL 1.0 LCM`,
  *     `SDXL Distilled`, `Wan Video`, `Playground v2`, `Stable Cascade`.
@@ -158,6 +164,8 @@ export const EXCLUDED_BASE_MODELS: string[] = [
   'Kolors',
   'ACE Audio',
   'Sonilo',
+  'YuE2',
+  'MiniMax Music 3',
   'SD 2.1 768',
   'SDXL 0.9',
   'SDXL 1.0 LCM',
