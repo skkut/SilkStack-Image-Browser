@@ -62,7 +62,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
           data-testid="semantic-toggle-button"
           className={`absolute right-8 top-1/2 -translate-y-1/2 p-1 rounded-full transition-all duration-200 ${
             semanticActive
-              ? 'text-purple-400 bg-purple-500/10 shadow-[0_0_10px_rgba(168,85,247,0.4)]'
+              ? 'text-purple-700 dark:text-purple-400 bg-purple-500/10 shadow-[0_0_10px_rgba(168,85,247,0.4)]'
               : 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/50'
           }`}
         >
@@ -77,7 +77,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
       {value && (
         <button
           onClick={handleClear}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors p-1 rounded-full hover:bg-gray-700/50"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-50 transition-colors p-1 rounded-full hover:bg-gray-700/50"
           aria-label="Clear search"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

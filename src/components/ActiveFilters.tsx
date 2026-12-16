@@ -90,7 +90,7 @@ const ActiveFilters: React.FC = () => {
                     <span className="max-w-[150px] truncate">"{searchQuery}"</span>
                     <button
                         onClick={clearSearch}
-                        className="ml-1 hover:text-white rounded-full hover:bg-gray-600 p-0.5 transition-colors"
+                        className="ml-1 hover:text-gray-50 rounded-full hover:bg-gray-600 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -101,13 +101,13 @@ const ActiveFilters: React.FC = () => {
                 (hits cleared + sparkle off); the query survives, and the
                 search chip's setSearchQuery('') remains the full reset. */}
             {semanticHits !== null && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-900/40 text-purple-200 border border-purple-700/50 flex-shrink-0 animate-fade-in group">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-500/10 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 border border-purple-500/20 dark:border-purple-700/50 flex-shrink-0 animate-fade-in group">
                     <Sparkles size={10} />
                     <span className="opacity-70 group-hover:opacity-100 transition-opacity">Semantic</span>
                     <button
                         onClick={clearSemanticChip}
                         aria-label="Clear semantic search"
-                        className="ml-1 hover:text-purple-100 rounded-full hover:bg-purple-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-purple-900 dark:hover:text-purple-100 rounded-full hover:bg-purple-500/20 dark:hover:bg-purple-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -116,11 +116,11 @@ const ActiveFilters: React.FC = () => {
 
             {/* Favorites Tag */}
             {showFavoritesOnly && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-yellow-900/40 text-yellow-200 border border-yellow-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-yellow-500/10 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-200 border border-yellow-500/20 dark:border-yellow-700/50 flex-shrink-0 animate-fade-in">
                      <span>★ Favorites</span>
                     <button
                         onClick={clearFavorites}
-                        className="ml-1 hover:text-yellow-100 rounded-full hover:bg-yellow-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-yellow-900 dark:hover:text-yellow-100 rounded-full hover:bg-yellow-500/20 dark:hover:bg-yellow-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -130,12 +130,12 @@ const ActiveFilters: React.FC = () => {
 
             {/* Dimensions Tag */}
             {advancedFilters?.dimension && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Settings size={10} />
                     <span>{advancedFilters.dimension}</span>
                     <button
                         onClick={() => removeAdvancedFilter('dimension')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -144,12 +144,12 @@ const ActiveFilters: React.FC = () => {
 
             {/* Aspect Ratio Tag */}
             {advancedFilters?.aspectRatio && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Settings size={10} />
                     <span>Aspect: {advancedFilters.aspectRatio.charAt(0).toUpperCase() + advancedFilters.aspectRatio.slice(1)}</span>
                     <button
                         onClick={() => removeAdvancedFilter('aspectRatio')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -158,12 +158,12 @@ const ActiveFilters: React.FC = () => {
 
             {/* Megapixels Tag */}
             {advancedFilters?.megapixels && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Settings size={10} />
                     <span>MP: {formatMegapixels(advancedFilters.megapixels.min ?? MIN_MEGAPIXELS)}-{typeof advancedFilters.megapixels.max === 'number' ? formatMegapixels(advancedFilters.megapixels.max) : MEGAPIXEL_MAX_LABEL}</span>
                     <button
                         onClick={() => removeAdvancedFilter('megapixels')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -172,12 +172,12 @@ const ActiveFilters: React.FC = () => {
 
             {/* Steps Tag */}
             {advancedFilters?.steps && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Settings size={10} />
                     <span>Steps: {advancedFilters.steps.min}-{advancedFilters.steps.max}</span>
                     <button
                         onClick={() => removeAdvancedFilter('steps')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -186,12 +186,12 @@ const ActiveFilters: React.FC = () => {
 
             {/* CFG Tag */}
             {advancedFilters?.cfg && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Settings size={10} />
                     <span>CFG: {advancedFilters.cfg.min}-{advancedFilters.cfg.max}</span>
                     <button
                         onClick={() => removeAdvancedFilter('cfg')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -200,14 +200,14 @@ const ActiveFilters: React.FC = () => {
 
             {/* Date Tag */}
             {advancedFilters?.date && (
-                 <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in">
+                 <div className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in">
                     <Calendar size={10} />
                     <span>
                         {advancedFilters.date.from || '...'} - {advancedFilters.date.to || '...'}
                     </span>
                     <button
                         onClick={() => removeAdvancedFilter('date')}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -218,13 +218,13 @@ const ActiveFilters: React.FC = () => {
             {selectedModels.map((model) => (
                 <div
                     key={`model-${model}`}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-900/40 text-blue-200 border border-blue-700/50 flex-shrink-0 animate-fade-in"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-200 border border-blue-500/20 dark:border-blue-700/50 flex-shrink-0 animate-fade-in"
                     title="Model"
                 >
                     <span className="truncate max-w-[150px]">{model || '(no model)'}</span>
                     <button
                         onClick={() => removeModel(model)}
-                        className="ml-1 hover:text-blue-100 rounded-full hover:bg-blue-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-blue-900 dark:hover:text-blue-100 rounded-full hover:bg-blue-500/20 dark:hover:bg-blue-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -236,13 +236,13 @@ const ActiveFilters: React.FC = () => {
             {selectedBaseModels.map((baseModel) => (
                 <div
                     key={`base-model-${baseModel}`}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-900/40 text-indigo-200 border border-indigo-700/50 flex-shrink-0 animate-fade-in"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-indigo-500/10 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 dark:border-indigo-700/50 flex-shrink-0 animate-fade-in"
                     title="Base model"
                 >
                     <span className="truncate max-w-[150px]">{baseModel || 'Base model not resolved'}</span>
                     <button
                         onClick={() => removeBaseModel(baseModel)}
-                        className="ml-1 hover:text-indigo-100 rounded-full hover:bg-indigo-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-indigo-900 dark:hover:text-indigo-100 rounded-full hover:bg-indigo-500/20 dark:hover:bg-indigo-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -253,13 +253,13 @@ const ActiveFilters: React.FC = () => {
             {selectedLoras.map((lora) => (
                 <div
                     key={`lora-${lora}`}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-900/40 text-purple-200 border border-purple-700/50 flex-shrink-0 animate-fade-in"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-500/10 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 border border-purple-500/20 dark:border-purple-700/50 flex-shrink-0 animate-fade-in"
                     title="LoRA"
                 >
                     <span className="truncate max-w-[150px]">{lora}</span>
                     <button
                         onClick={() => removeLora(lora)}
-                        className="ml-1 hover:text-purple-100 rounded-full hover:bg-purple-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-purple-900 dark:hover:text-purple-100 rounded-full hover:bg-purple-500/20 dark:hover:bg-purple-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -270,13 +270,13 @@ const ActiveFilters: React.FC = () => {
             {selectedSchedulers.map((scheduler) => (
                 <div
                     key={`scheduler-${scheduler}`}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-teal-900/40 text-teal-200 border border-teal-700/50 flex-shrink-0 animate-fade-in"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-teal-500/10 dark:bg-teal-900/40 text-teal-700 dark:text-teal-200 border border-teal-500/20 dark:border-teal-700/50 flex-shrink-0 animate-fade-in"
                     title="Scheduler"
                 >
                     <span className="truncate max-w-[150px]">{scheduler}</span>
                     <button
                         onClick={() => removeScheduler(scheduler)}
-                        className="ml-1 hover:text-teal-100 rounded-full hover:bg-teal-800/50 p-0.5 transition-colors"
+                        className="ml-1 hover:text-teal-900 dark:hover:text-teal-100 rounded-full hover:bg-teal-500/20 dark:hover:bg-teal-800/50 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>
@@ -293,7 +293,7 @@ const ActiveFilters: React.FC = () => {
                     <span className="truncate max-w-[150px]">{tag}</span>
                     <button
                         onClick={() => removeTag(tag)}
-                        className="ml-1 hover:text-white rounded-full hover:bg-gray-600 p-0.5 transition-colors"
+                        className="ml-1 hover:text-gray-50 rounded-full hover:bg-gray-600 p-0.5 transition-colors"
                     >
                         <X size={12} />
                     </button>

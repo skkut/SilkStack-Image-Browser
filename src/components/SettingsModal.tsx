@@ -459,7 +459,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Header */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-800 bg-gray-900 shrink-0">
           <h2 className="text-xl font-bold tracking-tight">Settings</h2>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-800 text-gray-400 hover:text-white transition-colors">
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-800 text-gray-400 hover:text-gray-100 transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -470,21 +470,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="w-64 border-r border-gray-800 bg-gray-900/50 p-4 space-y-2 overflow-y-auto shrink-0 flex flex-col">
             <button
               onClick={() => setActiveTab('general')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'general' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'general' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <Wrench size={18} />
               <span>General</span>
             </button>
             <button
               onClick={() => setActiveTab('folders')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'folders' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'folders' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <FolderOpen size={18} />
               <span>Folders</span>
             </button>
             <button
               onClick={() => setActiveTab('hotkeys')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'hotkeys' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'hotkeys' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <Keyboard size={18} />
               <span>Keyboard Shortcuts</span>
@@ -493,7 +493,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             {onlineModelLookupAvailable && (
             <button
               onClick={() => setActiveTab('baseModels')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'baseModels' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'baseModels' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <Boxes size={18} />
               <span>Base Models</span>
@@ -503,7 +503,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             {aiFeaturesEnabled && (
             <button
               onClick={() => setActiveTab('ai')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'ai' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'ai' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <Cpu size={18} />
               <span>AI Intelligence</span>
@@ -513,7 +513,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             {import.meta.env.VITE_AI_FEATURES_AVAILABLE && (
             <button
               onClick={() => setActiveTab('license')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'license' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'license' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <ShieldCheck size={18} />
               <span>License</span>
@@ -522,7 +522,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('about')}
-              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'about' ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+              className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'about' ? 'bg-blue-600/20 text-blue-700 dark:text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
             >
               <Info size={18} />
               <span>About</span>
@@ -678,7 +678,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex flex-wrap gap-3 mb-4">
                         <button
                           onClick={handleClearAutoTags}
-                          className="bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500 hover:text-white border border-cyan-500/20 hover:border-cyan-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                          className="bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500 hover:text-white border border-cyan-500/20 hover:border-cyan-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                         >
                           <Tag size={16} />
                           Clear Auto-Tags
@@ -687,14 +687,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                           onClick={handleReprocessImages}
                           disabled={isProcessing}
                           title={isProcessing ? 'Wait for the current operation to finish' : undefined}
-                          className="bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-white border border-amber-500/20 hover:border-amber-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-amber-500/10 disabled:hover:text-amber-400"
+                          className="bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500 hover:text-white border border-amber-500/20 hover:border-amber-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-amber-500/10 disabled:hover:text-amber-700 dark:disabled:hover:text-amber-400"
                         >
                           <RefreshCw size={16} className={reprocessing ? 'animate-spin' : ''} />
                           Reprocess Images
                         </button>
                         <button
                           onClick={handleClearCache}
-                          className="bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 hover:border-red-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                          className="bg-red-500/10 text-red-700 dark:text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 hover:border-red-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                         >
                           <Trash2 size={16} />
                           Clear All Cache
@@ -788,7 +788,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                             {detectedGpuDevices.map((gpu) => (
                               <p key={`${gpu.vendor}|${gpu.device}`} className={gpu.active ? 'text-gray-300' : undefined}>
                                 {gpu.vendor} — {gpu.device}
-                                {gpu.active && <span className="text-emerald-400"> (active)</span>}
+                                {gpu.active && <span className="text-emerald-700 dark:text-emerald-400"> (active)</span>}
                               </p>
                             ))}
                             {inferenceGpu && (
@@ -922,13 +922,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                             onClick={handleReindexSemantic}
                             disabled={semanticIndexProgress !== null || !aiModelFeaturesEnabled}
                             title={aiModelFeaturesEnabled ? undefined : 'AI model features are disabled — enable them (and a valid license) first'}
-                            className="inline-flex items-center gap-2 bg-purple-500/10 text-purple-400 hover:bg-purple-500 hover:text-white border border-purple-500/20 hover:border-purple-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-500/10 disabled:hover:text-purple-400"
+                            className="inline-flex items-center gap-2 bg-purple-500/10 text-purple-700 dark:text-purple-400 hover:bg-purple-500 hover:text-white border border-purple-500/20 hover:border-purple-500 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-500/10 disabled:hover:text-purple-700 dark:disabled:hover:text-purple-400"
                           >
                             <RefreshCw size={16} className={semanticIndexProgress !== null ? 'animate-spin' : ''} />
                             Re-index library
                           </button>
                           {semanticLastError ? (
-                            <p className="text-xs text-red-400">Last error: {semanticLastError}</p>
+                            <p className="text-xs text-red-700 dark:text-red-400">Last error: {semanticLastError}</p>
                           ) : semanticIndexedCount > 0 ? (
                             <p className="text-xs text-gray-500">{semanticIndexedCount} images indexed</p>
                           ) : null}
@@ -964,7 +964,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                             onClick={() => setEmojiCategory(cat.name)}
                             className={`px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                               emojiCategory === cat.name
-                                ? "text-blue-400 border-b-2 border-blue-400 bg-gray-800"
+                                ? "text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400 bg-gray-800"
                                 : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
                             }`}
                           >
@@ -980,7 +980,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                             setFolderEmoji(path, undefined);
                             setActiveEmojiPicker(null);
                           }}
-                          className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-white hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
+                          className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
                         >
                           Clear Emoji
                         </button>
@@ -1030,7 +1030,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                       <h3 className="text-lg font-semibold text-gray-200">Manage Folders</h3>
                       <button
                         onClick={onAddFolder}
-                        className="bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 border border-blue-500/20 hover:border-blue-500"
+                        className="bg-blue-600/20 text-blue-700 dark:text-blue-400 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 border border-blue-500/20 hover:border-blue-500"
                       >
                         <FolderOpen size={16} />
                         Add Folder
@@ -1099,7 +1099,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                         {folderPreferences.get(normalizePath(dir.path))?.emoji}
                                       </span>
                                     ) : (
-                                      <FolderOpen size={16} className={dir.isConnected === false ? "text-gray-600" : (dir.visible === false ? "text-gray-500" : "text-blue-400")} />
+                                      <FolderOpen size={16} className={dir.isConnected === false ? "text-gray-600" : (dir.visible === false ? "text-gray-500" : "text-blue-700 dark:text-blue-400")} />
                                     )}
                                   </div>
                                   <div className="min-w-0 flex flex-col">
@@ -1107,7 +1107,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                      <span className="text-xs text-gray-500 truncate">{dir.path}</span>
                                   </div>
                                   {dir.isConnected === false && (
-                                    <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-medium bg-red-900/20 text-red-400 border border-red-900/40 shrink-0">Offline</span>
+                                    <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-medium bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20 shrink-0">Offline</span>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-4 shrink-0">
@@ -1134,8 +1134,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                       }}
                                       className={`p-1.5 rounded-md transition-colors ${
                                         activeEmojiPicker === dir.path
-                                          ? "text-blue-400 bg-gray-700"
-                                          : "text-gray-500 hover:text-white hover:bg-gray-700/50"
+                                          ? "text-blue-700 dark:text-blue-400 bg-gray-700"
+                                          : "text-gray-500 hover:text-gray-100 hover:bg-gray-700/50"
                                       }`}
                                       title="Set folder emoji"
                                     >
@@ -1151,7 +1151,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                             onRemoveFolder(dir.id);
                                           }
                                         }}
-                                        className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-md transition-colors"
+                                        className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
                                         title="Remove from library"
                                       >
                                         <Trash2 size={16} />
@@ -1188,7 +1188,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                               <div className="flex items-center">
                                 <button
                                   onClick={() => removeExcludedFolder(folderPath)}
-                                  className="p-1.5 text-gray-500 hover:text-blue-400 hover:bg-blue-900/20 rounded-md transition-colors"
+                                  className="p-1.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded-md transition-colors"
                                   title="Remove from exclusions"
                                 >
                                   <X size={16} />
@@ -1351,7 +1351,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Footer */}
         <div className="px-6 py-3 border-t border-gray-800 bg-gray-900 shrink-0 text-center flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-gray-500">
-            <CheckCircle size={14} className="text-green-500/70" />
+            <CheckCircle size={14} className="text-green-600 dark:text-green-500/70" />
             <span>Settings saved automatically</span>
           </div>
         </div>

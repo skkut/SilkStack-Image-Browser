@@ -883,7 +883,7 @@ const VideoPlayer: React.FC<{
       >
         {/* Progress Bar */}
         <div className="w-full mb-2 flex items-center gap-2 group/progress">
-          <span className="text-xs font-mono text-gray-300">
+          <span className="text-xs font-mono text-white/80">
             {formatTime(currentTime)}
           </span>
           <input
@@ -894,7 +894,7 @@ const VideoPlayer: React.FC<{
             onChange={handleSeek}
             className="flex-1 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer hover:h-2 transition-all accent-blue-500"
           />
-          <span className="text-xs font-mono text-gray-300">
+          <span className="text-xs font-mono text-white/80">
             {formatTime(duration)}
           </span>
         </div>
@@ -939,7 +939,7 @@ const VideoPlayer: React.FC<{
           <div className="flex items-center gap-4">
             <button
               onClick={toggleLoop}
-              className={`transition-colors ${isLooping ? "text-blue-400" : "text-gray-400 hover:text-white"}`}
+              className={`transition-colors ${isLooping ? "text-blue-400" : "text-white/60 hover:text-white"}`}
               title={isLooping ? "Loop On" : "Loop Off"}
             >
               <Repeat size={18} />
@@ -3701,7 +3701,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
               onClick={(e) => { e.stopPropagation(); toggleCompactMode(); }}
               className={`rounded-full p-1.5 transition-colors ${
                 isCompactMode
-                  ? "text-blue-400 bg-blue-500/15"
+                  ? "text-blue-700 dark:text-blue-400 bg-blue-500/15"
                   : "text-gray-400 hover:text-gray-50 hover:bg-gray-500/10"
               }`}
               title={isCompactMode ? "Exit compact mode (C)" : "Compact mode (C)"}
@@ -3716,7 +3716,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
               className={`rounded-full p-1.5 transition-colors ${
                 isIndexing
                   ? "text-gray-600 cursor-not-allowed"
-                  : "text-gray-400 hover:text-red-400 hover:bg-red-500/10"
+                  : "text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10"
               }`}
               title={isIndexing ? "Cannot delete during indexing" : "Delete image"}
             >
@@ -4008,7 +4008,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                     onClick={toggleCompactMode}
                     className={`rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity ${
                       isCompactMode
-                        ? "bg-blue-500/20 text-blue-400"
+                        ? "bg-blue-500/20 text-blue-700 dark:text-blue-400"
                         : "bg-gray-950/60 text-gray-400 hover:text-gray-50"
                     }`}
                     title={isCompactMode ? "Exit compact mode (C)" : "Compact mode (C)"}
@@ -4024,7 +4024,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   className={`bg-gray-950/60 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity ${
                     isIndexing
                       ? "text-gray-600 cursor-not-allowed"
-                      : "text-gray-400 hover:text-red-400 hover:bg-red-500/20"
+                      : "text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/20"
                   }`}
                   title={
                     isIndexing
@@ -4166,7 +4166,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 </span>
               )}
               {searchQuery.trim() !== "" && !effectiveMetadata?.prompt && (
-                <span className="text-xs italic text-yellow-500/90 whitespace-nowrap shrink-0">
+                <span className="text-xs italic text-yellow-700 dark:text-yellow-500/90 whitespace-nowrap shrink-0">
                   no prompt
                 </span>
               )}
@@ -4249,7 +4249,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   />
                   <button
                     onClick={confirmRename}
-                    className="bg-green-600 text-gray-50 px-3 py-1 rounded-lg"
+                    className="bg-green-600 text-white px-3 py-1 rounded-lg"
                   >
                     Save
                   </button>
@@ -4284,8 +4284,8 @@ const ImageModal: React.FC<ImageModalProps> = ({
                     onClick={toggleFavoriteWithNotice}
                     className={`shrink-0 h-7 flex items-center px-0.5 rounded transition-all ${
                       currentIsFavorite
-                        ? "text-yellow-400 hover:text-yellow-300"
-                        : "text-gray-500 hover:text-yellow-400"
+                        ? "text-yellow-600 dark:text-yellow-400 hover:text-yellow-500 dark:hover:text-yellow-300"
+                        : "text-gray-500 hover:text-yellow-600 dark:hover:text-yellow-400"
                     }`}
                     title={
                       currentIsFavorite

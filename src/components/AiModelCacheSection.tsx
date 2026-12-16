@@ -93,7 +93,7 @@ export const AiModelCacheSection: React.FC = () => {
         )}
 
         {viewState === 'error' && summary?.message && (
-          <div className="bg-red-900/50 text-red-300 p-4 rounded-lg text-sm" data-testid="ai-model-cache-error" role="alert">
+          <div className="bg-red-500/10 text-red-700 dark:text-red-300 p-4 rounded-lg text-sm" data-testid="ai-model-cache-error" role="alert">
             Failed to read the model file cache: {summary.message}
           </div>
         )}
@@ -102,13 +102,13 @@ export const AiModelCacheSection: React.FC = () => {
           <>
             <div
               data-testid="ai-model-cache-warning"
-              className="bg-amber-500/10 text-amber-400 border border-amber-500/20 p-4 rounded-lg text-sm leading-relaxed"
+              className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 p-4 rounded-lg text-sm leading-relaxed"
             >
               Models deleted from disk will be re-downloaded from the internet when used again.
             </div>
 
             {deleteError && (
-              <div className="bg-red-900/50 text-red-300 p-4 rounded-lg text-sm" role="alert">
+              <div className="bg-red-500/10 text-red-700 dark:text-red-300 p-4 rounded-lg text-sm" role="alert">
                 {deleteError}
               </div>
             )}
@@ -164,7 +164,7 @@ export const AiModelCacheSection: React.FC = () => {
                             title="Delete these cached files — re-downloaded from the internet on next use"
                             aria-label={`Delete cached model ${group.label}`}
                             data-testid={`ai-model-cache-delete-${slugify(group.id)}`}
-                            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             {deletingId === group.id
                               ? <RefreshCw size={16} className="animate-spin" />

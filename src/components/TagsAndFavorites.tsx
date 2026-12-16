@@ -62,7 +62,7 @@ const TagsAndFavorites: React.FC = () => {
         <div className="flex items-center space-x-2">
           <span className="text-gray-300 font-medium">Favorites & Tags</span>
           {(showFavoritesOnly || selectedTags.length > 0) && (
-            <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+            <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
               active
             </span>
           )}
@@ -91,7 +91,7 @@ const TagsAndFavorites: React.FC = () => {
                     className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
                   />
                   <Star
-                    className={`w-4 h-4 ${showFavoritesOnly ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400 group-hover:text-yellow-400'}`}
+                    className={`w-4 h-4 ${showFavoritesOnly ? 'text-yellow-600 dark:text-yellow-400 fill-current' : 'text-gray-400 group-hover:text-yellow-600 dark:group-hover:text-yellow-400'}`}
                   />
                   <span className="text-sm text-gray-300 group-hover:text-gray-50">
                     Show Favorites Only
@@ -110,7 +110,7 @@ const TagsAndFavorites: React.FC = () => {
                       <Tag className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-400 font-medium">Tags</span>
                       {selectedTags.length > 0 && (
-                        <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+                        <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                           {selectedTags.length} selected
                         </span>
                       )}
@@ -118,7 +118,7 @@ const TagsAndFavorites: React.FC = () => {
                     {selectedTags.length > 0 && (
                       <button
                         onClick={clearSelectedTags}
-                        className="text-xs text-gray-400 hover:text-red-400 cursor-pointer"
+                        className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                         title="Clear tag filters"
                       >
                         <X size={16} />

@@ -331,7 +331,7 @@ export const CheckpointMappingSection: React.FC = () => {
           <button
             onClick={() => void resolveBaseModelsNow()}
             disabled={baseModelResolveStatus.state === 'resolving'}
-            className="px-3 py-1.5 text-sm rounded-lg bg-blue-600/20 text-blue-300 border border-blue-700/50 hover:bg-blue-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-3 py-1.5 text-sm rounded-lg bg-blue-600/20 text-blue-700 dark:text-blue-300 border border-blue-700/50 hover:bg-blue-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {baseModelResolveStatus.state === 'resolving' ? 'Resolving…' : 'Resolve now'}
           </button>
@@ -427,7 +427,7 @@ export const CheckpointMappingSection: React.FC = () => {
 
                 <div className="flex items-center gap-2 shrink-0">
                   {row.isManual && (
-                    <span className="px-2 py-0.5 text-xs rounded-md bg-blue-600/20 text-blue-300 border border-blue-700/50">
+                    <span className="px-2 py-0.5 text-xs rounded-md bg-blue-600/20 text-blue-700 dark:text-blue-300 border border-blue-700/50">
                       Manual
                     </span>
                   )}
@@ -451,7 +451,7 @@ export const CheckpointMappingSection: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => commitCustom(row.key, row.name)}
-                        className="px-3 py-1.5 text-sm rounded-lg bg-blue-600/20 text-blue-300 border border-blue-700/50 hover:bg-blue-600/30 transition-colors"
+                        className="px-3 py-1.5 text-sm rounded-lg bg-blue-600/20 text-blue-700 dark:text-blue-300 border border-blue-700/50 hover:bg-blue-600/30 transition-colors"
                       >
                         Save
                       </button>
@@ -493,7 +493,7 @@ export const CheckpointMappingSection: React.FC = () => {
                       onClick={() => void setBaseModelMapping(row.key, null, row.name)}
                       title="Clear the manual mapping and let the lookup try again"
                       aria-label={`Clear manual mapping for ${row.label}`}
-                      className="p-1.5 text-gray-500 hover:text-blue-400 hover:bg-blue-900/20 rounded-md transition-colors"
+                      className="p-1.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded-md transition-colors"
                     >
                       <RotateCcw size={16} />
                     </button>

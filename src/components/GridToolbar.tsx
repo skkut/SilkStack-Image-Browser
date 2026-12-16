@@ -164,7 +164,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
                 <span className="text-[11px] text-gray-400 whitespace-nowrap">{selectedCount} selected</span>
                 <button
                   onClick={onClearSelection}
-                  className="p-0.5 text-gray-400 hover:text-white hover:bg-gray-700 rounded-full transition-colors flex-shrink-0"
+                  className="p-0.5 text-gray-400 hover:text-gray-50 hover:bg-gray-700 rounded-full transition-colors flex-shrink-0"
                   title="Deselect All"
                   aria-label="Deselect All"
                 >
@@ -183,8 +183,8 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
                 onClick={handleToggleFavorites}
                 className={`p-1.5 rounded transition-colors ${
                   allFavorites
-                    ? 'text-yellow-400 hover:text-yellow-300 hover:bg-gray-700'
-                    : 'text-gray-400 hover:text-yellow-400 hover:bg-gray-700'
+                    ? 'text-yellow-600 dark:text-yellow-400 hover:text-yellow-500 dark:hover:text-yellow-300 hover:bg-gray-700'
+                    : 'text-gray-400 hover:text-yellow-600 dark:hover:text-yellow-400 hover:bg-gray-700'
                 }`}
                 title={allFavorites ? 'Remove from Favorites' : 'Add to Favorites'}
               >
@@ -198,7 +198,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
               {onAddToAlbum && (
                 <button
                   onClick={onAddToAlbum}
-                  className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
+                  className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
                   title="Add selected images to an album"
                   aria-label="Add selected images to an album"
                 >
@@ -222,7 +222,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
               {/* Delete */}
               <button
                 onClick={onDeleteSelected}
-                className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded transition-colors"
+                className="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-700 rounded transition-colors"
                 title="Delete Selected"
               >
                 <Trash2 className="w-4 h-4" />
@@ -232,7 +232,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
               {showMergeButton && (
                 <button
                   onClick={onMergeSelected}
-                  className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
+                  className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
                   title="Merge selected images and/or stacks"
                 >
                   <Merge className="w-4 h-4" />
@@ -243,7 +243,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
               {showUnmergeButton && (
                 <button
                   onClick={onUnmergeSelected}
-                  className="p-1.5 text-gray-400 hover:text-amber-400 hover:bg-gray-700 rounded transition-colors"
+                  className="p-1.5 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-gray-700 rounded transition-colors"
                   title="Remove selected images from this stack"
                 >
                   <Unlink className="w-4 h-4" />

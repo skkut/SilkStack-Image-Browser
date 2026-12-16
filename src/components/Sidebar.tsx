@@ -288,7 +288,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono font-normal text-gray-500">{appVersion}</span>
                     {isDev && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.25 bg-amber-500/20 text-amber-500 border border-amber-500/30 rounded uppercase tracking-tighter shadow-[0_0_10px_rgba(245,158,11,0.1)]">
+                        <span className="text-[9px] font-bold px-1.5 py-0.25 bg-amber-500/20 text-amber-700 dark:text-amber-500 border border-amber-500/30 rounded uppercase tracking-tighter shadow-[0_0_10px_rgba(245,158,11,0.1)]">
                             Dev
                         </span>
                     )}
@@ -357,7 +357,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {availableModels.length}
                 </span>
                 {selectedModels.length > 0 && (
-                  <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+                  <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                     {selectedModels.length} selected
                   </span>
                 )}
@@ -369,7 +369,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       e.stopPropagation();
                       clearSection('models');
                     }}
-                    className="text-xs text-gray-400 hover:text-red-400 cursor-pointer"
+                    className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     title="Clear model filters"
                     role="button"
                     tabIndex={0}
@@ -435,7 +435,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {availableBaseModels.length}
                 </span>
                 {selectedBaseModels.length > 0 && (
-                  <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+                  <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                     {selectedBaseModels.length} selected
                   </span>
                 )}
@@ -447,7 +447,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       e.stopPropagation();
                       clearSection('baseModels');
                     }}
-                    className="text-xs text-gray-400 hover:text-red-400 cursor-pointer"
+                    className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     title="Clear base model filters"
                     role="button"
                     tabIndex={0}
@@ -526,7 +526,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {availableLoras.length}
                 </span>
                 {selectedLoras.length > 0 && (
-                  <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+                  <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                     {selectedLoras.length} selected
                   </span>
                 )}
@@ -538,7 +538,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       e.stopPropagation();
                       clearSection('loras');
                     }}
-                    className="text-xs text-gray-400 hover:text-red-400 cursor-pointer"
+                    className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     title="Clear LoRA filters"
                     role="button"
                     tabIndex={0}
@@ -602,7 +602,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {availableSchedulers.length}
                 </span>
                 {selectedSchedulers.length > 0 && (
-                  <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+                  <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                     {selectedSchedulers.length} selected
                   </span>
                 )}
@@ -614,7 +614,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       e.stopPropagation();
                       clearSection('schedulers');
                     }}
-                    className="text-xs text-gray-400 hover:text-red-400 cursor-pointer"
+                    className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     title="Clear scheduler filters"
                     role="button"
                     tabIndex={0}
@@ -686,7 +686,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             className={`w-full border px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
               filtersDisabled
                 ? 'text-gray-500 border-gray-700/50 cursor-not-allowed opacity-50'
-                : 'text-red-400 hover:text-gray-100 hover:bg-red-900/30 border-red-900/30 hover:border-red-500/50'
+                : 'text-red-700 dark:text-red-400 hover:text-gray-100 hover:bg-red-500/10 dark:hover:bg-red-900/30 border-red-500/20 dark:border-red-900/30 hover:border-red-500/50'
             }`}
           >
             Clear All Filters

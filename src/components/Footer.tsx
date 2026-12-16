@@ -259,7 +259,7 @@ const Footer: React.FC<FooterProps> = ({
         {hasAnyProgressJob && (
           <div className="flex items-center gap-3">
             {hasIndexingJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -281,7 +281,7 @@ const Footer: React.FC<FooterProps> = ({
             )}
             {/* Unified pipeline phase indicator — shows the active post-indexing phase */}
             {pipelinePhase && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
@@ -292,7 +292,7 @@ const Footer: React.FC<FooterProps> = ({
               </div>
             )}
             {hasEnrichmentJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -313,7 +313,7 @@ const Footer: React.FC<FooterProps> = ({
               </div>
             )}
             {hasClusteringJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -336,7 +336,7 @@ const Footer: React.FC<FooterProps> = ({
               </div>
             )}
             {hasSimilarityGroupJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 text-green-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 text-green-700 dark:text-green-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -350,7 +350,7 @@ const Footer: React.FC<FooterProps> = ({
               </div>
             )}
             {hasSemanticIndexJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
@@ -383,7 +383,7 @@ const Footer: React.FC<FooterProps> = ({
               </div>
             )}
             {hasAutoTaggingJob && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-700 dark:text-purple-400 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
@@ -454,7 +454,7 @@ const Footer: React.FC<FooterProps> = ({
           onClick={() => setAlwaysShowFilenames(!alwaysShowFilenames)}
           className={`p-1.5 rounded-lg transition-all duration-200 ${
             alwaysShowFilenames
-              ? 'text-blue-400 bg-blue-500/10'
+              ? 'text-blue-700 dark:text-blue-400 bg-blue-500/10'
               : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'
           }`}
           title={alwaysShowFilenames ? 'Show file names on hover only' : 'Always show file names'}
@@ -469,7 +469,7 @@ const Footer: React.FC<FooterProps> = ({
           onClick={handleToggleStarredFirst}
           className={`p-1.5 rounded-lg transition-all duration-200 ${
             displayStarredFirst
-              ? 'text-yellow-400 bg-yellow-500/10'
+              ? 'text-yellow-700 dark:text-yellow-400 bg-yellow-500/10'
               : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'
           }`}
           title={displayStarredFirst ? 'Stop displaying starred images first' : 'Display starred images first'}
@@ -484,7 +484,7 @@ const Footer: React.FC<FooterProps> = ({
             onClick={() => setStackingEnabled(!isStackingEnabled)}
             className={`p-1.5 rounded-lg transition-all duration-200 ${
               isStackingEnabled 
-                ? 'text-blue-400 bg-blue-500/10' 
+                ? 'text-blue-700 dark:text-blue-400 bg-blue-500/10' 
                 : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'
             }`}
             title={isStackingEnabled ? "Disable stacking" : "Stack items by identical prompt"}
@@ -500,7 +500,7 @@ const Footer: React.FC<FooterProps> = ({
               onClick={onCluster}
               disabled={!hasDirectories || isClustering}
               className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isClustering ? 'text-blue-400/50 cursor-wait' : 'text-blue-400 hover:bg-blue-500/10 hover:text-blue-300'
+                isClustering ? 'text-blue-700/50 dark:text-blue-400/50 cursor-wait' : 'text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 hover:text-blue-800 dark:hover:text-blue-300'
               }`}
               title="Generate Clusters"
             >
@@ -512,7 +512,7 @@ const Footer: React.FC<FooterProps> = ({
                 onClick={onAutoTag}
                 disabled={!hasDirectories || isAutoTagging}
                 className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  isAutoTagging ? 'text-purple-400/50 cursor-wait' : 'text-purple-400 hover:bg-purple-500/10 hover:text-purple-300'
+                  isAutoTagging ? 'text-purple-700/50 dark:text-purple-400/50 cursor-wait' : 'text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 hover:text-purple-800 dark:hover:text-purple-300'
                 }`}
                 title="Generate Auto-Tags"
               >
@@ -531,7 +531,7 @@ const Footer: React.FC<FooterProps> = ({
               onClick={onAutoTag}
               disabled={!hasDirectories || isAutoTagging}
               className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isAutoTagging ? 'text-purple-400/50 cursor-wait' : 'text-purple-400 hover:bg-purple-500/10 hover:text-purple-300'
+                isAutoTagging ? 'text-purple-700/50 dark:text-purple-400/50 cursor-wait' : 'text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 hover:text-purple-800 dark:hover:text-purple-300'
               }`}
               title="Generate Auto-Tags"
             >
@@ -558,7 +558,7 @@ const Footer: React.FC<FooterProps> = ({
       <div className="flex items-center gap-3 border-l border-gray-700/50 pl-3">
         <ImageSizeSlider />
         {showViewModeToggle && (
-          <button onClick={() => onViewModeChange(viewMode === 'grid' ? 'list' : 'grid')} className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-lg transition-all hover:shadow-md" title={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}>
+          <button onClick={() => onViewModeChange(viewMode === 'grid' ? 'list' : 'grid')} className="p-2 hover:bg-gray-800 text-gray-400 hover:text-gray-100 rounded-lg transition-all hover:shadow-md" title={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}>
             {viewMode === 'grid' ? <List size={18} /> : <Grid3X3 size={18} />}
           </button>
         )}

@@ -47,7 +47,7 @@ export interface ImageContextMenuProps {
 }
 
 const ITEM_CLASS =
-  'w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2';
+  'w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2';
 
 const ImageContextMenu: React.FC<ImageContextMenuProps> = ({
   contextMenu,

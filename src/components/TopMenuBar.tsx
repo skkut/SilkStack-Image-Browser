@@ -286,7 +286,7 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 {/* Settings + Real-time Monitoring Toggle */}
                 <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as any}>
                     {isDev && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 bg-amber-500/20 text-amber-500 border border-amber-500/30 rounded uppercase tracking-tighter shadow-[0_0_10px_rgba(245,158,11,0.1)]">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 bg-amber-500/20 text-amber-700 dark:text-amber-500 border border-amber-500/30 rounded uppercase tracking-tighter shadow-[0_0_10px_rgba(245,158,11,0.1)]">
                             Dev
                         </span>
                     )}
@@ -301,7 +301,7 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                         onClick={() => setAiFeaturesEnabled(!aiMasterEnabled)}
                         className={`p-1.5 rounded-full transition-all duration-200 ${
                             aiMasterEnabled
-                                ? 'text-purple-400 bg-purple-500/10 shadow-[0_0_10px_rgba(168,85,247,0.4)]'
+                                ? 'text-purple-700 dark:text-purple-400 bg-purple-500/10 shadow-[0_0_10px_rgba(168,85,247,0.4)]'
                                 : 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/80'
                         }`}
                         title={aiMasterEnabled
@@ -318,7 +318,7 @@ const TopMenuBar: React.FC<TopMenuBarProps> = ({
                         onClick={toggleGlobalAutoWatch}
                         className={`p-1.5 rounded-full transition-all duration-200 ${
                             globalAutoWatch
-                                ? 'text-blue-400 bg-blue-500/10 shadow-[0_0_10px_rgba(59,130,246,0.4)]'
+                                ? 'text-blue-700 dark:text-blue-400 bg-blue-500/10 shadow-[0_0_10px_rgba(59,130,246,0.4)]'
                                 : 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/80'
                         }`}
                         title={globalAutoWatch

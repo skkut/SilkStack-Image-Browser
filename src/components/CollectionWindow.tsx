@@ -1286,9 +1286,9 @@ const CollectionWindow: React.FC = () => {
         style={{ height: DRAG_BAR_HEIGHT, WebkitAppRegion: 'drag' } as any}
       >
         {payload.kind === 'album' ? (
-          <Images size={14} className="text-blue-400 shrink-0" />
+          <Images size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
         ) : (
-          <Aperture size={14} className="text-blue-400 shrink-0" />
+          <Aperture size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
         )}
         <span className="text-xs font-semibold text-gray-300 truncate">{title}</span>
         <span className="text-[11px] text-gray-500 shrink-0">
@@ -1512,8 +1512,8 @@ const CollectionWindow: React.FC = () => {
             aria-label={allSelectedFavorites ? 'Remove from Favorites' : 'Add to Favorites'}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
               allSelectedFavorites
-                ? 'text-yellow-400 hover:text-yellow-300 hover:bg-yellow-500/15'
-                : 'text-gray-400 hover:text-yellow-400 hover:bg-white/10'
+                ? 'text-yellow-600 dark:text-yellow-400 hover:text-yellow-500 dark:hover:text-yellow-300 hover:bg-yellow-500/15'
+                : 'text-gray-400 hover:text-yellow-600 dark:hover:text-yellow-400 hover:bg-white/10'
             }`}
           >
             <Star size={14} className={allSelectedFavorites ? 'fill-current' : ''} />
@@ -1525,7 +1525,7 @@ const CollectionWindow: React.FC = () => {
               onClick={() => setIsAddToAlbumOpen(true)}
               title="Add selected images to an album"
               aria-label="Add to Album"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-gray-400 hover:text-blue-400 hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white/10 transition-colors"
             >
               <FolderPlus size={14} />
               Add to Album
@@ -1543,7 +1543,7 @@ const CollectionWindow: React.FC = () => {
             disabled={isRemoving || isDeleting}
             title={`Remove selected images from this ${kindLabel.toLowerCase()}`}
             aria-label={`Remove from ${kindLabel}`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-amber-400 hover:text-amber-300 hover:bg-amber-500/15 transition-colors disabled:opacity-50 disabled:cursor-wait"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-500/15 transition-colors disabled:opacity-50 disabled:cursor-wait"
           >
             <Minus size={14} />
             {isRemoving ? 'Removing…' : `Remove from ${kindLabel}`}
@@ -1555,7 +1555,7 @@ const CollectionWindow: React.FC = () => {
             disabled={isDeleting || isRemoving}
             title="Delete Selected"
             aria-label="Delete Selected"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors disabled:opacity-50 disabled:cursor-wait"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-red-700 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-500/15 transition-colors disabled:opacity-50 disabled:cursor-wait"
           >
             <Trash2 size={14} />
             {isDeleting ? 'Deleting…' : 'Delete'}

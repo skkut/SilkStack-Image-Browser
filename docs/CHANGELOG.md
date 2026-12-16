@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The New/Edit Lens dialog and Album dialog are readable in light mode** — the selected **Match strength** option now uses a dark blue label instead of pale blue on a light background, and error messages in the Lens and Album dialogs switch to a readable dark red. Dark mode is unchanged.
 - **Starred photos now come first in Albums and Lenses** — with **Settings → General → Display starred images first** on (or the footer star toggle), starred photos lead an open album or Lens in the Albums and Lenses tabs and in popped-out collection windows, ahead of the chosen A-Z, date or random order. Relevance in a Lens keeps its pure match-score order, matching semantic search in the Library.
 - **Auto-tagging no longer biases tags toward the prompt's own examples** — the auto-tag instructions no longer name sample subjects in their category rules, so prompts tagged from now on get concepts, synonyms and categories describing their actual content instead of echoing example words. Already-tagged images and cached results are kept.
 - **Semantic search and indexing work on the upgraded WebLLM runtime** — the Qwen3 Embedding model libraries (4B, 8B, 0.6B) were rebuilt for the newer `@mlc-ai/web-llm` 0.2.89 runtime, so indexing, semantic search and Lenses keep working after the upgrade. The rebuilt libraries return the same vectors as before (bit-identical on the 4B and 0.6B probes); only the small library file is downloaded — the existing model downloads are reused.

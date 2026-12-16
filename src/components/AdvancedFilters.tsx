@@ -97,7 +97,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
             <Settings className="w-4 h-4 text-gray-400" />
             <span className="text-gray-300 font-medium">Advanced Filters</span>
             {hasActiveFilters && (
-              <span className="text-xs bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded border border-blue-700/50">
+              <span className="text-xs bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20 dark:border-blue-700/50">
                 {activeFilterKeys.length} active
               </span>
             )}
@@ -112,7 +112,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               e.stopPropagation();
               onClearAdvancedFilters();
             }}
-            className="ml-2 text-xs text-gray-400 hover:text-red-400 p-1"
+            className="ml-2 text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400 p-1"
             title="Clear advanced filters"
           >
             <X size={16} />
@@ -341,7 +341,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
                   {(localFilters.date?.from || localFilters.date?.to) && (
                     <button
                       onClick={() => updateFilter('date', null)}
-                      className="text-xs text-gray-400 hover:text-red-400"
+                      className="text-xs text-gray-400 hover:text-red-600 dark:hover:text-red-400"
                       title="Clear date range"
                     >
                       <X size={14} />
