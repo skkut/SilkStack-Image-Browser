@@ -151,7 +151,7 @@ describe.skipIf(!lensViewModules[LENS_VIEW_KEY])('LensesView', () => {
 
     expect(await screen.findByText('red fox')).toBeTruthy();
     await screen.findByTitle('a.png');
-    expect(screen.getByText(/matched automatically/i)).toBeTruthy();
+    expect(screen.queryByText(/matched automatically/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /Add photos/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Remove from album/i })).toBeNull();
     // Removal is available per tile (and via the header when selected).

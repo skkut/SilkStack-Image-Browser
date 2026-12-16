@@ -32,6 +32,10 @@ All notable changes to this project will be documented in this file.
 - **The compare window zooms toward the pointer** — scrolling the wheel now magnifies the region under the cursor rather than the frame's corner, in both the overlaid wipe and the side-by-side layout, and both pictures still share one transform so they stay exactly registered. On an axis the window is growing to hold whole the picture stays centred, which is where it would land anyway.
 - **The Sort control works inside an open stack** — changing **Sort** while a stack is open now reorders the images in it, in the Library drill-down and the Stacks tab alike. Newest/Oldest, A-Z/Z-A, Random (with **Reshuffle**) and Relevance order the cards and their prompt panels; starred-first still applies, and the stack's cover and prompt title stay unchanged.
 
+### Changed
+
+- **A tighter Lenses header** — an open Lens now shows its concept beside the Lens name (left-aligned) and the **N removed** button with the action controls (right-aligned) in the header row instead of on a separate line, and the long how-it-works sentence underneath is gone, leaving more room for photos. The removal and restore behavior is still explained in tooltips, the creation dialog and the removal notice.
+
 ## [2.6.0] - 2026-12-07
 
 ### Added
