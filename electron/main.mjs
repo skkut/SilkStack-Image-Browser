@@ -927,6 +927,22 @@ function saveSettingsSync(settings) {
   }
 }
 
+// --- Appearance preference (Settings → General → Theme) ---
+// Electron's nativeTheme.themeSource is the app-wide source of truth: when
+// forced to 'light' or 'dark', shouldUseDarkColors follows it, the 'updated'
+// handler repaints every window's background and title-bar overlay, and every
+// renderer receives the effective answer through get-theme / theme-updated.
+// 'system' hands control back to the OS. An unknown value (hand-edited
+// settings file) falls back to 'system'.
+const THEME_PREFERENCES = new Set(["system", "light", "dark"]);
+
+function applyThemePreference(preference) {
+  const source = THEME_PREFERENCES.has(preference) ? preference : "system";
+  if (nativeTheme.themeSource !== source) {
+    nativeTheme.themeSource = source;
+  }
+}
+
 async function getCacheRootPath() {
   const settings = await readSettings();
   if (
@@ -1257,6 +1273,11 @@ if (!gotTheLock) {
 }
 
 app.whenReady().then(async () => {
+  // Apply the saved appearance override before any window is created so the
+  // first window's backgroundColor / title-bar overlay starts in the right
+  // theme (and never flashes the OS theme on the way to a pinned one).
+  applyThemePreference(readSettingsSync()?.themePreference);
+
   // Listen for theme changes and notify renderer
   nativeTheme.on("updated", () => {
     const isDark = nativeTheme.shouldUseDarkColors;
@@ -3127,6 +3148,11 @@ function setupFileOperationHandlers() {
     const currentSettings = await readSettings();
     const mergedSettings = { ...currentSettings, ...newSettings };
     await saveSettings(mergedSettings);
+
+    // A theme preference change goes through nativeTheme (which repaints the
+    // native chrome and broadcasts theme-updated to every window); the
+    // settings-changed notice below still runs for the other preferences.
+    applyThemePreference(mergedSettings?.themePreference);
 
     // Every renderer — the main window, the popped-out stack window and the
     // image viewer — keeps its own in-memory settings store, so a preference

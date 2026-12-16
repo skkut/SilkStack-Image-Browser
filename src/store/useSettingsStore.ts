@@ -32,10 +32,11 @@ const electronStorage: StateStorage = {
   },
 };
 
-import { Keymap, StackGroupByDimension, type CompareViewMode } from '../types';
+import { Keymap, StackGroupByDimension, type CompareViewMode, type ThemePreference } from '../types';
 import type { LicenseState, LicenseStatus, LicenseProduct } from '../services/licenseService';
 import { getDefaultLicenseState } from '../services/licenseService';
 import { AI_DEVICE_PREFERENCES, type AiDevicePreference } from '../services/gpuPreference';
+import { isThemePreference } from '../utils/themePreference';
 
 const detectDefaultIndexingConcurrency = (): number => {
   if (typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number') {
@@ -55,6 +56,10 @@ const defaultIndexingConcurrency = detectDefaultIndexingConcurrency();
 // Define the state shape
 interface SettingsState {
   // App settings
+  /** Appearance override (Settings → General → Theme). `'system'` follows the
+   *  OS dark-mode setting (the historical behavior); `'light'` / `'dark'` pin
+   *  the theme for the whole app. */
+  themePreference: ThemePreference;
   sortOrder: 'asc' | 'desc' | 'date-asc' | 'date-desc' | 'random' | 'relevance';
   scanSubfolders: boolean;
   imageSize: number; // For backward compatibility
@@ -159,6 +164,7 @@ interface SettingsState {
   subscriptionCancelled: boolean;
 
   // Actions
+  setThemePreference: (preference: ThemePreference) => void;
   setSortOrder: (order: 'asc' | 'desc' | 'date-asc' | 'date-desc' | 'random') => void;
   toggleScanSubfolders: () => void;
   setImageSize: (size: number) => void;
@@ -215,6 +221,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       // Initial state
+      themePreference: 'system',
       sortOrder: 'date-desc',
       scanSubfolders: true,
       imageSize: 320, // Default to maximum zoom
@@ -273,6 +280,8 @@ export const useSettingsStore = create<SettingsState>()(
       ...getDefaultLicenseState(),
 
       // Actions
+      setThemePreference: (preference) =>
+        set({ themePreference: isThemePreference(preference) ? preference : 'system' }),
       setSortOrder: (order) => set({ sortOrder: order }),
       toggleScanSubfolders: () => set((state) => ({ scanSubfolders: !state.scanSubfolders })),
       setImageSize: (size) => set({ imageSize: size }),
@@ -348,6 +357,7 @@ export const useSettingsStore = create<SettingsState>()(
       setComfyUIConnectionStatus: (status) => set({ comfyUILastConnectionStatus: status }),
 
       resetState: () => set({
+        themePreference: 'system',
         sortOrder: 'date-desc',
         scanSubfolders: true,
         imageSize: 320,
@@ -396,6 +406,13 @@ export const useSettingsStore = create<SettingsState>()(
       onRehydrateStorage: () => (state) => {
 
 
+
+        // Shipped after users existed — 'system' reproduces the old OS-driven
+        // behavior. Use an explicit check so a hand-edited unknown value also
+        // falls back to the default instead of being applied as-is.
+        if (state && !isThemePreference(state.themePreference)) {
+          state.themePreference = 'system';
+        }
 
         if (state && !Array.isArray(state.sensitiveTags)) {
           state.sensitiveTags = ['nsfw', 'private', 'hidden'];

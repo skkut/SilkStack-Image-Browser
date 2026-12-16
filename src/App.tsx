@@ -6,6 +6,7 @@ import {
   restoreRemovedLensImages,
 } from './store/useImageStore';
 import { useSettingsStore } from './store/useSettingsStore';
+import { resolveDarkMode } from './utils/themePreference';
 import { useImageLoader } from './hooks/useImageLoader';
 import { useImageSelection } from './hooks/useImageSelection';
 import { useBaseModelResolution } from './hooks/useBaseModelResolution';
@@ -441,8 +442,22 @@ export default function App() {
         if (unsubscribe) unsubscribe();
       };
     } else {
-      // Fallback for browser
-      applyTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
+      // Browser build: there is no main process to mirror the preference into
+      // nativeTheme, so resolve it here — and re-resolve when the OS scheme
+      // flips or the preference changes in Settings.
+      const media = window.matchMedia('(prefers-color-scheme: dark)');
+      const applyPreference = () => {
+        applyTheme(
+          resolveDarkMode(useSettingsStore.getState().themePreference, media.matches),
+        );
+      };
+      applyPreference();
+      media.addEventListener('change', applyPreference);
+      const unsubscribe = useSettingsStore.subscribe(applyPreference);
+      return () => {
+        media.removeEventListener('change', applyPreference);
+        unsubscribe();
+      };
     }
   }, []);
 

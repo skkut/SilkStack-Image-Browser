@@ -13,6 +13,7 @@ import { isBaseModelLookupAvailable } from '../services/baseModelTable';
 import { Directory, type SettingsTab } from '../types';
 import { EMOJI_CATEGORIES } from '../utils/emojiData';
 import { normalizePath } from '../utils/pathUtils';
+import { THEME_PREFERENCES, THEME_PREFERENCE_LABELS } from '../utils/themePreference';
 import { safeLazy } from '../utils/safeLazy';
 import { useAiFeaturesEnabled, useAiMasterEnabled, useAiModelFeaturesEnabled, computeLicenseStamp } from '../services/aiFeatureAccess';
 import type { LicenseProduct } from '../services/licenseService';
@@ -139,6 +140,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
+  const themePreference = useSettingsStore((state) => state.themePreference);
+  const setThemePreference = useSettingsStore((state) => state.setThemePreference);
   const displayStarredFirst = useSettingsStore((state) => state.displayStarredFirst);
   const setDisplayStarredFirst = useSettingsStore((state) => state.setDisplayStarredFirst);
   const autoplayVideoPreviews = useSettingsStore((state) => state.autoplayVideoPreviews);
@@ -544,6 +547,41 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                   <section>
                     <h3 className="text-lg font-semibold mb-4 text-gray-200 border-b border-gray-700/50 pb-2">Display</h3>
                     <div className="space-y-3">
+                      <div className="flex items-start justify-between bg-gray-900/80 p-5 rounded-xl border border-gray-700/50 shadow-sm transition-all hover:border-gray-600">
+                        <div className="pr-6">
+                          <p className="text-sm font-medium text-gray-200">Theme</p>
+                          <p className="text-sm text-gray-400 mt-1 leading-relaxed">
+                            Follow your system's appearance, or keep SilkStack in Light or Dark mode regardless of the system setting.
+                          </p>
+                        </div>
+                        <div
+                          className="inline-flex items-center gap-1 shrink-0 mt-0.5"
+                          role="group"
+                          aria-label="Theme"
+                          data-testid="theme-preference-group"
+                        >
+                          {THEME_PREFERENCES.map((preference) => {
+                            const active = themePreference === preference;
+                            return (
+                              <button
+                                key={preference}
+                                type="button"
+                                onClick={() => setThemePreference(preference)}
+                                aria-pressed={active}
+                                data-testid={`theme-preference-${preference}`}
+                                className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors ${
+                                  active
+                                    ? 'bg-blue-500/15 border-blue-500/40 text-blue-700 dark:text-blue-300'
+                                    : 'bg-gray-800/50 border-gray-700/60 text-gray-400 hover:bg-gray-700/60 hover:text-gray-200'
+                                }`}
+                              >
+                                {THEME_PREFERENCE_LABELS[preference]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className="flex items-start justify-between bg-gray-900/80 p-5 rounded-xl border border-gray-700/50 shadow-sm transition-all hover:border-gray-600">
                         <div className="pr-6">
                           <p className="text-sm font-medium text-gray-200">Display Starred images first</p>

@@ -14,6 +14,14 @@ export type SettingsTab =
   | 'about'
   | 'ai';
 
+/**
+ * Appearance preference (Settings → General → Theme). `'system'` (the default)
+ * follows the OS dark-mode setting; `'light'` and `'dark'` pin the app-wide
+ * theme regardless of the OS. Electron's main process mirrors this into
+ * `nativeTheme.themeSource` so every window's content and native chrome agree.
+ */
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 export interface ElectronAPI {
   trashFile: (
     filename: string,
