@@ -389,6 +389,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   respondLibrarySnapshot: (requestId, payload) =>
     ipcRenderer.send('library-snapshot-response', { requestId, payload }),
+  // Child → main window: Lens actions needing the owner's coordinator/library.
+  runCollectionLensAction: (action) =>
+    ipcRenderer.invoke('collection-window-lens-action', action),
+  onLensActionRequest: (callback) => {
+    const handler = (event, requestId, action) => callback(requestId, action);
+    ipcRenderer.on('lens-action-request', handler);
+    return () => {
+      ipcRenderer.removeListener('lens-action-request', handler);
+    };
+  },
+  respondLensAction: (requestId, result) =>
+    ipcRenderer.send('lens-action-response', { requestId, result }),
 
   // Compare Window — two images overlaid with a hover-driven split
   openCompareWindow: (data) => ipcRenderer.invoke('open-compare-window', data),

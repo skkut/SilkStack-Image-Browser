@@ -220,6 +220,39 @@ describe.skipIf(!lensViewModules[LENS_VIEW_KEY])('LensesView', () => {
     expect(baseProps.onDetailChange).toHaveBeenCalledWith(lens.id);
   });
 
+  it('keeps starred photos first when displayStarredFirst is enabled', async () => {
+    await seedLensWithItems();
+    const starredImages = images.map((image) =>
+      image.id === 'img-b' ? { ...image, isFavorite: true } : image,
+    );
+    const view = render(
+      <LensesViewHost
+        {...baseProps}
+        images={starredImages}
+        sortOrder="asc"
+        displayStarredFirst
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Lens Foxes' }));
+    await screen.findByTitle('a.png');
+    const titles = () =>
+      screen
+        .getAllByTitle(/^[abc]\.png$/)
+        .map((node) => node.getAttribute('title'));
+    expect(titles()).toEqual(['b.png', 'a.png', 'c.png']);
+
+    view.rerender(
+      <LensesViewHost
+        {...baseProps}
+        images={starredImages}
+        sortOrder="asc"
+        displayStarredFirst={false}
+      />,
+    );
+    await waitFor(() => expect(titles()).toEqual(['a.png', 'b.png', 'c.png']));
+  });
+
   it('shows pending matches on the overview card', async () => {
     await storage!.createLens({ name: 'Foxes', concept: 'red fox' });
     render(<LensesViewHost {...baseProps} />);

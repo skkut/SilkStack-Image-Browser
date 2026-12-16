@@ -92,6 +92,7 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
   const [isAddToAlbumOpen, setIsAddToAlbumOpen] = useState(false);
 
   const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
+  const displayStarredFirst = useSettingsStore((state) => state.displayStarredFirst);
   const thumbnailsDisabled = useSettingsStore((state) => state.disableThumbnails);
   // Albums have their own zoom bucket: the tab's slider must not move the
   // library grid. `?? 320` is a belt-and-braces fallback for a settings file
@@ -399,6 +400,7 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         searchQuery={searchQuery}
         searchMatcher={searchMatcher}
         sortOrder={sortOrder}
+        displayStarredFirst={displayStarredFirst}
         randomSeed={randomSeed}
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}

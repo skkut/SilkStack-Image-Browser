@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useImageStore, runPipelineRound } from './store/useImageStore';
+import {
+  useImageStore,
+  runPipelineRound,
+  refreshLensMatches,
+  restoreRemovedLensImages,
+} from './store/useImageStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useImageLoader } from './hooks/useImageLoader';
 import { useImageSelection } from './hooks/useImageSelection';
@@ -1391,16 +1396,17 @@ export default function App() {
         }
         return;
       }
-      if (action?.type === 'albumsChanged') {
-        // A popped-out Album window wrote shared album storage directly. The
+      if (action?.type === 'albumsChanged' || action?.type === 'lensesChanged') {
+        // A popped-out collection window wrote shared storage directly. The
         // storage listeners live in this renderer, so re-announce the change
-        // locally: AlbumsView/ImageAlbumsSection reload and useCollectionWindowSync
-        // pushes a fresh snapshot back to open windows.
+        // locally: the matching view reloads and useCollectionWindowSync pushes
+        // a fresh snapshot back to open windows.
         try {
           const module = await import('@ai-images-browser/ai-intelligence');
-          const notify = (module as unknown as { notifyAlbumsChanged?: () => void })
-            .notifyAlbumsChanged;
-          if (typeof notify === 'function') notify();
+          const exportName =
+            action.type === 'albumsChanged' ? 'notifyAlbumsChanged' : 'notifyLensesChanged';
+          const notify = (module as unknown as Record<string, unknown>)[exportName];
+          if (typeof notify === 'function') (notify as () => void)();
         } catch {
           // Module unavailable — nothing to refresh in this build.
         }
@@ -1481,6 +1487,38 @@ export default function App() {
         imageList,
         directoryPaths: collectDirectoryPaths(availableImages, store.directories),
       });
+    });
+  }, []);
+
+  // Lens actions requested by a popped-out Lens window that need this
+  // window's semantic coordinator and full library (Recompute matches,
+  // Restore removed photos).
+  useEffect(() => {
+    const api = window.electronAPI;
+    if (!api?.onLensActionRequest) return;
+    return api.onLensActionRequest((requestId, action) => {
+      if (typeof requestId !== 'string' || !requestId) return;
+      void (async () => {
+        try {
+          if (action?.type === 'recompute' && action.lensId) {
+            await refreshLensMatches(action.lensId);
+          } else if (
+            action?.type === 'restore' &&
+            action.lensId &&
+            Array.isArray(action.imageIds)
+          ) {
+            await restoreRemovedLensImages(action.lensId, action.imageIds);
+          } else {
+            throw new Error('Unsupported Lens action.');
+          }
+          api.respondLensAction?.(requestId, { success: true });
+        } catch (error) {
+          api.respondLensAction?.(requestId, {
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      })();
     });
   }, []);
 

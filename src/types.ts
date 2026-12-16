@@ -649,6 +649,19 @@ export interface ElectronAPI {
     callback: (requestId: string) => void,
   ) => () => void;
   respondLibrarySnapshot: (requestId: string, payload: LibrarySnapshotPayload) => void;
+  /**
+   * Child → main window: run a Lens action that needs the owner's semantic
+   * coordinator and full library (Recompute matches, Restore removed photos).
+   * The main window answers with success/error.
+   */
+  runCollectionLensAction: (
+    action: CollectionLensAction,
+  ) => Promise<CollectionLensActionResult>;
+  /** Main-window side: handle one Lens action request and respond by id. */
+  onLensActionRequest: (
+    callback: (requestId: string, action: CollectionLensAction) => void,
+  ) => () => void;
+  respondLensAction: (requestId: string, result: CollectionLensActionResult) => void;
 
   // Compare Window (exactly two same-shaped images overlaid with a hover split)
   openCompareWindow: (
@@ -784,7 +797,19 @@ export type CollectionWindowAction =
    * Storage change listeners are per-renderer, so this asks the owner window to
    * refresh its album views and push fresh snapshots to open windows.
    */
-  | { type: 'albumsChanged' };
+  | { type: 'albumsChanged' }
+  /** Same cross-renderer refresh request for the shared Lens storage. */
+  | { type: 'lensesChanged' };
+
+/** Lens actions that must run in the main window (full library + coordinator). */
+export type CollectionLensAction =
+  | { type: 'recompute'; lensId: string }
+  | { type: 'restore'; lensId: string; imageIds: string[] };
+
+export interface CollectionLensActionResult {
+  success: boolean;
+  error?: string;
+}
 
 declare global {
   interface Window {

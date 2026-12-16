@@ -8,6 +8,8 @@ import {
   Loader2,
   Minus,
   Pencil,
+  RefreshCw,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -33,6 +35,7 @@ import { collectGroupMembers } from '../utils/stackGroupKey';
 import { getImageAbsolutePath } from '../utils/pathUtils';
 import { thumbnailManager } from '../services/thumbnailManager';
 import { useAlbumLoraCaptionsAdapter } from '../hooks/useAlbumLoraCaptionsAdapter';
+import { useAiModelFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
 
@@ -62,6 +65,12 @@ const ALBUM_HEADER_PRIMARY =
   'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
 const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv', '.mov', '.avi', '.m4v'];
+
+const LENS_STRENGTH_LABEL: Record<'precise' | 'balanced' | 'broad', string> = {
+  precise: 'Precise',
+  balanced: 'Balanced',
+  broad: 'Broad',
+};
 
 const isVideoSnapshot = (raw: any): boolean => {
   if (typeof raw?.fileType === 'string' && raw.fileType.startsWith('video/')) return true;
@@ -152,6 +161,30 @@ interface CollectionAlbumRecord {
   updatedAt: number;
 }
 
+interface CollectionLensRecord {
+  id: string;
+  name: string;
+  concept: string;
+  description?: string;
+  matchStrength: 'precise' | 'balanced' | 'broad';
+  revision: number;
+  matchState: 'pending' | 'ready' | 'error';
+  imageCount: number;
+  coverImageId?: string;
+  createdAt: number;
+  updatedAt: number;
+  lastMatchedAt?: number;
+}
+
+interface CollectionLensExclusion {
+  id: string;
+  lensId: string;
+  imageId: string;
+  imageName: string;
+  directoryId?: string;
+  excludedAt: number;
+}
+
 /**
  * The subset of the premium module's exports a popped-out Album window uses
  * for its album controls. Loaded lazily like the existing remove handler so
@@ -163,8 +196,22 @@ interface CollectionModuleNamespace {
   AlbumFormModal?: React.ComponentType<any>;
   AlbumModal?: React.ComponentType<any>;
   AddToAlbumDialog?: React.ComponentType<any>;
+  LensFormModal?: React.ComponentType<any>;
+  LensRemovedPhotosModal?: React.ComponentType<any>;
   getAlbum?: (albumId: string) => Promise<CollectionAlbumRecord | null>;
   listAlbumItems?: (albumId: string) => Promise<Array<{ imageId: string }>>;
+  getLens?: (lensId: string) => Promise<CollectionLensRecord | null>;
+  listLensExclusions?: (lensId: string) => Promise<CollectionLensExclusion[]>;
+  updateLens?: (
+    lensId: string,
+    patch: {
+      name?: string;
+      concept?: string;
+      description?: string | null;
+      matchStrength?: 'precise' | 'balanced' | 'broad';
+    },
+  ) => Promise<CollectionLensRecord>;
+  deleteLens?: (lensId: string) => Promise<void>;
   addImagesToAlbum?: (
     albumId: string,
     refs: Array<{ id: string; name?: string; directoryId?: string }>,
@@ -187,11 +234,17 @@ const COLLECTION_MODULE_EXPORTS: Array<keyof CollectionModuleNamespace> = [
   'AlbumFormModal',
   'AlbumModal',
   'AddToAlbumDialog',
+  'LensFormModal',
+  'LensRemovedPhotosModal',
   'getAlbum',
   'listAlbumItems',
   'addImagesToAlbum',
   'updateAlbum',
   'deleteAlbum',
+  'getLens',
+  'listLensExclusions',
+  'updateLens',
+  'deleteLens',
   'removeImagesFromAlbum',
   'removeImagesFromLens',
 ];
@@ -237,8 +290,24 @@ const CollectionWindow: React.FC = () => {
   const [isRemoving, setIsRemoving] = useState(false);
   const [collectionModule, setCollectionModule] = useState<CollectionModuleNamespace | null>(null);
   const [albumRecord, setAlbumRecord] = useState<CollectionAlbumRecord | null>(null);
+  const [lensRecord, setLensRecord] = useState<CollectionLensRecord | null>(null);
+  const [lensExclusions, setLensExclusions] = useState<CollectionLensExclusion[]>([]);
+  const [lensActionBusy, setLensActionBusy] = useState<
+    'recompute' | 'restore' | 'delete' | null
+  >(null);
+  const [removedModalImages, setRemovedModalImages] = useState<Map<string, IndexedImage>>(
+    new Map(),
+  );
+  const aiModelFeaturesEnabled = useAiModelFeaturesEnabled();
   const [dialog, setDialog] = useState<
-    'lora-captions' | 'add-photos' | 'rename' | 'delete' | null
+    | 'lora-captions'
+    | 'add-photos'
+    | 'rename'
+    | 'delete'
+    | 'edit-lens'
+    | 'delete-lens'
+    | 'removed'
+    | null
   >(null);
   const [deletingAlbum, setDeletingAlbum] = useState(false);
   const [addPhotosBusy, setAddPhotosBusy] = useState(false);
@@ -320,6 +389,59 @@ const CollectionWindow: React.FC = () => {
     };
   }, [albumId, collectionModule]);
 
+  const lensId = payload?.kind === 'lens' ? payload.collectionId : null;
+  const fetchLensDetails = useCallback(async (): Promise<{
+    record: CollectionLensRecord | null;
+    exclusions: CollectionLensExclusion[];
+  }> => {
+    if (!lensId || !collectionModule) return { record: null, exclusions: [] };
+    const [record, exclusions] = await Promise.all([
+      typeof collectionModule.getLens === 'function'
+        ? collectionModule.getLens(lensId)
+        : Promise.resolve(null),
+      typeof collectionModule.listLensExclusions === 'function'
+        ? collectionModule.listLensExclusions(lensId)
+        : Promise.resolve([]),
+    ]);
+    return {
+      record: record ?? null,
+      exclusions: Array.isArray(exclusions) ? exclusions : [],
+    };
+  }, [collectionModule, lensId]);
+
+  useEffect(() => {
+    if (!lensId || !collectionModule) {
+      setLensRecord(null);
+      setLensExclusions([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchLensDetails()
+      .then(({ record, exclusions }) => {
+        if (cancelled) return;
+        setLensRecord(record);
+        setLensExclusions(exclusions);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLensRecord(null);
+        setLensExclusions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [collectionModule, fetchLensDetails, lensId, payload]);
+
+  const refreshLensDetails = useCallback(async (): Promise<void> => {
+    try {
+      const { record, exclusions } = await fetchLensDetails();
+      setLensRecord(record);
+      setLensExclusions(exclusions);
+    } catch {
+      // Keep the last known details if a refresh fails.
+    }
+  }, [fetchLensDetails]);
+
   // Host-side LoRA caption adapter shared with the Albums tab. A child window
   // resolves file paths from its snapshot's directory map (the reconstructed
   // handles carry `_filePath` too).
@@ -369,6 +491,36 @@ const CollectionWindow: React.FC = () => {
       ...(albumRecord?.coverImageId ? { coverImageId: albumRecord.coverImageId } : {}),
     };
   }, [payload, albumRecord, images.length]);
+
+  const activeLens = useMemo<CollectionLensRecord | null>(() => {
+    if (!payload || payload.kind !== 'lens') return null;
+    const base = lensRecord;
+    if (!base) {
+      return {
+        id: payload.collectionId,
+        name: payload.name || 'Lens',
+        concept: '',
+        matchStrength: 'balanced',
+        revision: 1,
+        matchState: 'pending',
+        imageCount: images.length,
+        createdAt: 0,
+        updatedAt: 0,
+        ...(payload.description ? { description: payload.description } : {}),
+      };
+    }
+    const resolvedDescription =
+      payload.description !== undefined
+        ? payload.description || undefined
+        : base.description;
+    const { description: _ignoredDescription, ...rest } = base;
+    return {
+      ...rest,
+      name: payload.name || base.name,
+      imageCount: images.length,
+      ...(resolvedDescription ? { description: resolvedDescription } : {}),
+    };
+  }, [payload, lensRecord, images.length]);
 
   // ── Payload handshake ────────────────────────────────────────────────
   useEffect(() => {
@@ -681,6 +833,8 @@ const CollectionWindow: React.FC = () => {
           return { id, name: image?.name, directoryId: image?.directoryId };
         });
         await remove(payload.collectionId, refs);
+        window.electronAPI?.collectionWindowAction?.({ type: 'lensesChanged' });
+        void refreshLensDetails();
       }
       removeImagesFromLocal(ids);
     } catch (error) {
@@ -692,7 +846,7 @@ const CollectionWindow: React.FC = () => {
     } finally {
       setIsRemoving(false);
     }
-  }, [payload, isRemoving, isDeleting, removeImagesFromLocal]);
+  }, [payload, isRemoving, isDeleting, removeImagesFromLocal, refreshLensDetails]);
 
   // ── Album controls (popped-out Album window) ──────────────────────────
   const handleOpenAddPhotos = useCallback(async () => {
@@ -804,6 +958,173 @@ const CollectionWindow: React.FC = () => {
       window.alert(error instanceof Error ? error.message : 'Album could not be deleted.');
     }
   }, [collectionModule, deletingAlbum, handleClose, payload]);
+
+  // ── Lens controls (popped-out Lens window) ────────────────────────────
+  const runLensAction = useCallback(
+    async (
+      action:
+        | { type: 'recompute'; lensId: string }
+        | { type: 'restore'; lensId: string; imageIds: string[] },
+    ): Promise<void> => {
+      const run = window.electronAPI?.runCollectionLensAction;
+      if (!run) throw new Error('This action requires the desktop app.');
+      const result = await run(action);
+      if (!result?.success) {
+        throw new Error(result?.error || 'The Lens action failed.');
+      }
+    },
+    [],
+  );
+
+  const handleRecomputeLens = useCallback(async () => {
+    if (!payload || payload.kind !== 'lens' || lensActionBusy) return;
+    setLensActionBusy('recompute');
+    try {
+      await runLensAction({ type: 'recompute', lensId: payload.collectionId });
+      await refreshLensDetails();
+    } catch (error) {
+      window.alert(
+        error instanceof Error
+          ? `Matches could not be computed: ${error.message}`
+          : 'Matches could not be computed.',
+      );
+    } finally {
+      setLensActionBusy(null);
+    }
+  }, [lensActionBusy, payload, refreshLensDetails, runLensAction]);
+
+  const handleOpenRemoved = useCallback(async () => {
+    if (!payload || payload.kind !== 'lens') return;
+    const imagesById = new Map<string, IndexedImage>();
+    try {
+      const requestSnapshot = window.electronAPI?.requestLibrarySnapshot;
+      if (requestSnapshot) {
+        const snapshot = await requestSnapshot();
+        if (snapshot && Array.isArray(snapshot.imageList)) {
+          const directoryPaths = snapshot.directoryPaths || {};
+          for (const raw of snapshot.imageList) {
+            const image = reconstructImage(raw);
+            const directoryPath =
+              (typeof raw?.directoryId === 'string' && directoryPaths[raw.directoryId]) || '';
+            if (isVideoSnapshot(raw)) {
+              imagesById.set(image.id, image);
+              continue;
+            }
+            const mediaUrl = getImageMediaUrl(image, directoryPath);
+            imagesById.set(
+              image.id,
+              mediaUrl
+                ? { ...image, thumbnailUrl: mediaUrl, thumbnailStatus: 'ready' as const }
+                : image,
+            );
+          }
+        }
+      }
+    } catch {
+      // Thumbnails are optional; the list still shows names and Restore.
+    }
+    for (const image of images) {
+      if (!imagesById.has(image.id)) imagesById.set(image.id, image);
+    }
+    setRemovedModalImages(imagesById);
+    setDialog('removed');
+  }, [payload, images]);
+
+  const handleRestoreLensPhotos = useCallback(
+    async (imageIds: string[]) => {
+      if (!payload || payload.kind !== 'lens' || lensActionBusy || imageIds.length === 0) {
+        return;
+      }
+      setLensActionBusy('restore');
+      try {
+        await runLensAction({
+          type: 'restore',
+          lensId: payload.collectionId,
+          imageIds,
+        });
+        await refreshLensDetails();
+      } catch (error) {
+        window.alert(
+          error instanceof Error
+            ? `Photos could not be restored: ${error.message}`
+            : 'Photos could not be restored.',
+        );
+      } finally {
+        setLensActionBusy(null);
+      }
+    },
+    [lensActionBusy, payload, refreshLensDetails, runLensAction],
+  );
+
+  const handleUpdateLens = useCallback(
+    async (values: {
+      name: string;
+      concept: string;
+      description: string;
+      matchStrength: 'precise' | 'balanced' | 'broad';
+    }) => {
+      if (!payload || payload.kind !== 'lens') return;
+      const update = collectionModule?.updateLens;
+      if (typeof update !== 'function') throw new Error('Lens storage is unavailable.');
+      const rematch =
+        !lensRecord ||
+        values.concept.trim() !== lensRecord.concept ||
+        values.matchStrength !== lensRecord.matchStrength;
+      const updated = await update(payload.collectionId, {
+        name: values.name,
+        concept: values.concept,
+        description: values.description.trim() ? values.description : null,
+        matchStrength: values.matchStrength,
+      });
+      setLensRecord(updated ?? null);
+      setPayload((previous) =>
+        previous
+          ? {
+              ...previous,
+              name: updated?.name ?? values.name.trim(),
+              description: updated?.description ?? '',
+            }
+          : previous,
+      );
+      setDialog(null);
+      window.electronAPI?.collectionWindowAction?.({ type: 'lensesChanged' });
+      if (rematch) {
+        setLensActionBusy('recompute');
+        try {
+          await runLensAction({ type: 'recompute', lensId: payload.collectionId });
+          await refreshLensDetails();
+        } catch (error) {
+          window.alert(
+            error instanceof Error
+              ? `Lens updated, but recomputing matches failed: ${error.message}`
+              : 'Lens updated, but recomputing matches failed.',
+          );
+        } finally {
+          setLensActionBusy(null);
+        }
+      }
+    },
+    [collectionModule, lensRecord, payload, refreshLensDetails, runLensAction],
+  );
+
+  const handleDeleteLens = useCallback(async () => {
+    if (!payload || payload.kind !== 'lens' || lensActionBusy) return;
+    const remove = collectionModule?.deleteLens;
+    if (typeof remove !== 'function') {
+      window.alert('Lens storage is unavailable.');
+      return;
+    }
+    setLensActionBusy('delete');
+    try {
+      await remove(payload.collectionId);
+      window.electronAPI?.collectionWindowAction?.({ type: 'lensesChanged' });
+      setDialog(null);
+      handleClose();
+    } catch (error) {
+      setLensActionBusy(null);
+      window.alert(error instanceof Error ? error.message : 'Lens could not be deleted.');
+    }
+  }, [collectionModule, handleClose, lensActionBusy, payload]);
 
   // ── Opening an image ─────────────────────────────────────────────────
   const openViewer = useCallback(
@@ -953,6 +1274,9 @@ const CollectionWindow: React.FC = () => {
   const AlbumFormModalComponent = collectionModule?.AlbumFormModal ?? null;
   const AlbumModalComponent = collectionModule?.AlbumModal ?? null;
   const AddToAlbumDialogComponent = collectionModule?.AddToAlbumDialog ?? null;
+  const LensFormModalComponent = collectionModule?.LensFormModal ?? null;
+  const LensRemovedPhotosModalComponent =
+    collectionModule?.LensRemovedPhotosModal ?? null;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-gray-950 flex flex-col">
@@ -1026,6 +1350,84 @@ const CollectionWindow: React.FC = () => {
               className="p-1.5 rounded-md text-gray-400 hover:text-gray-100 hover:bg-gray-700/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               title="Edit album"
               aria-label="Edit album"
+            >
+              <Pencil size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {payload.kind === 'lens' && (
+        <div
+          data-testid="lens-window-controls"
+          className="flex items-center gap-2 px-3 py-2 shrink-0 bg-gray-900/40 border-b border-gray-800/60"
+        >
+          <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
+            <h1
+              className="text-sm font-semibold text-gray-100 truncate shrink-0 max-w-[50%]"
+              title={
+                activeLens?.description
+                  ? `${activeLens.name} — ${activeLens.description}`
+                  : activeLens?.name ?? payload.name
+              }
+            >
+              {activeLens?.name ?? payload.name}
+            </h1>
+            {activeLens?.concept && (
+              <span
+                className="inline-flex items-center gap-1 min-w-0 max-w-full px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-700 dark:text-blue-300"
+                title={activeLens.concept}
+              >
+                <Sparkles size={11} className="shrink-0" />
+                <span className="truncate">{activeLens.concept}</span>
+              </span>
+            )}
+            {activeLens && (
+              <span className="text-[11px] text-gray-500 shrink-0">
+                {LENS_STRENGTH_LABEL[activeLens.matchStrength]}
+              </span>
+            )}
+            {lensExclusions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleOpenRemoved()}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-gray-700/60 text-[11px] text-gray-400 hover:text-gray-100 hover:bg-gray-700/50 transition-colors shrink-0"
+                title="See and restore photos removed from this Lens"
+              >
+                {lensExclusions.length} removed
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleRecomputeLens()}
+              disabled={
+                !aiModelFeaturesEnabled ||
+                lensActionBusy !== null ||
+                !window.electronAPI?.runCollectionLensAction
+              }
+              className={ALBUM_HEADER_SECONDARY}
+              title={
+                aiModelFeaturesEnabled
+                  ? "Recompute this Lens's matches from the semantic index"
+                  : 'AI features are off — turn them on to recompute matches'
+              }
+            >
+              {lensActionBusy === 'recompute' ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <RefreshCw size={14} />
+              )}
+              Recompute
+            </button>
+            <button
+              type="button"
+              onClick={() => setDialog('edit-lens')}
+              disabled={!LensFormModalComponent || !lensRecord || lensActionBusy !== null}
+              className="p-1.5 rounded-md text-gray-400 hover:text-gray-100 hover:bg-gray-700/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Edit Lens"
+              aria-label="Edit Lens"
             >
               <Pencil size={15} />
             </button>
@@ -1159,6 +1561,77 @@ const CollectionWindow: React.FC = () => {
             {isDeleting ? 'Deleting…' : 'Delete'}
           </button>
         </div>
+      )}
+
+      {/* Lens dialogs — shared with the Lenses tab; no LoRA captioning here. */}
+      {dialog === 'edit-lens' && activeLens && LensFormModalComponent && (
+        <LensFormModalComponent
+          mode="edit"
+          initial={{
+            name: activeLens.name,
+            concept: activeLens.concept,
+            description: activeLens.description ?? '',
+            matchStrength: activeLens.matchStrength,
+          }}
+          onClose={() => setDialog(null)}
+          onSubmit={handleUpdateLens}
+          onDelete={() => setDialog('delete-lens')}
+        />
+      )}
+
+      {dialog === 'delete-lens' && activeLens && AlbumModalComponent && (
+        <AlbumModalComponent
+          title={`Delete “${activeLens.name}”?`}
+          onClose={() => {
+            if (lensActionBusy !== 'delete') setDialog(null);
+          }}
+          busy={lensActionBusy === 'delete'}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                disabled={lensActionBusy === 'delete'}
+                className={ALBUM_HEADER_SECONDARY}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteLens()}
+                disabled={lensActionBusy === 'delete'}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {lensActionBusy === 'delete' && (
+                  <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                )}
+                Delete Lens
+              </button>
+            </>
+          }
+        >
+          <div className="px-5 py-4 text-xs text-gray-300 leading-relaxed space-y-2">
+            <p>
+              The Lens and its derived photo list are removed. The image files stay exactly
+              where they are on disk.
+            </p>
+            <p className="text-gray-500">
+              {images.length} {images.length === 1 ? 'photo is' : 'photos are'} currently matched.
+            </p>
+          </div>
+        </AlbumModalComponent>
+      )}
+
+      {dialog === 'removed' && activeLens && LensRemovedPhotosModalComponent && (
+        <LensRemovedPhotosModalComponent
+          exclusions={lensExclusions}
+          imagesById={removedModalImages}
+          onClose={() => setDialog(null)}
+          onRestore={handleRestoreLensPhotos}
+          onRequestThumbnail={handleRequestThumbnail}
+          thumbnailsDisabled={disableThumbnails}
+          busy={lensActionBusy === 'restore'}
+        />
       )}
 
       {/* Album dialogs — the same module surfaces the Albums tab opens. */}

@@ -155,6 +155,18 @@ describe('AlbumsViewWrapper search/sort wiring', () => {
     ).toBe(false);
   });
 
+  it('passes the starred-first display preference to AlbumsView', async () => {
+    useSettingsStore.setState({ displayStarredFirst: true });
+    render(<AlbumsViewWrapper />);
+
+    await waitFor(() => {
+      expect(captured.props).not.toBeNull();
+    });
+    expect(captured.props!.displayStarredFirst).toBe(true);
+
+    useSettingsStore.setState({ displayStarredFirst: false });
+  });
+
   it('passes a null matcher while the query is empty', async () => {
     useImageStore.setState({ searchQuery: '' });
     render(<AlbumsViewWrapper />);

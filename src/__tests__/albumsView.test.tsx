@@ -577,6 +577,46 @@ describe.skipIf(!albumViewModules[ALBUM_VIEW_KEY])('AlbumsView', () => {
     });
   });
 
+  it('keeps starred photos first when displayStarredFirst is enabled', async () => {
+    const starredImages = [
+      { id: 'img-a', name: 'a.png', directoryId: 'C:/images', lastModified: 100 },
+      { id: 'img-b', name: 'b.png', directoryId: 'C:/images', lastModified: 200, isFavorite: true },
+      { id: 'img-c', name: 'c.png', directoryId: 'C:/images', lastModified: 300 },
+    ];
+    const album = await storage!.createAlbum('Starred set');
+    await storage!.addImagesToAlbum(album.id, starredImages);
+
+    const view = render(
+      React.createElement(AlbumsStateful, {
+        images: starredImages,
+        sortOrder: 'asc',
+        displayStarredFirst: true,
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Open album Starred set' }));
+    await screen.findByTitle('a.png');
+    expect(tileTitles()).toEqual(['b.png', 'a.png', 'c.png']);
+
+    view.rerender(
+      React.createElement(AlbumsStateful, {
+        images: starredImages,
+        sortOrder: 'asc',
+        displayStarredFirst: false,
+      }),
+    );
+    await waitFor(() => expect(tileTitles()).toEqual(['a.png', 'b.png', 'c.png']));
+
+    view.rerender(
+      React.createElement(AlbumsStateful, {
+        images: starredImages,
+        sortOrder: 'random',
+        randomSeed: 7,
+        displayStarredFirst: true,
+      }),
+    );
+    await waitFor(() => expect(tileTitles()[0]).toBe('b.png'));
+  });
+
   it('keeps a random album order stable for one seed', async () => {
     const randomImages = [
       { id: 'img-a', name: 'a.png', directoryId: 'C:/images' },

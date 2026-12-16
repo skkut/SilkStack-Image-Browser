@@ -306,6 +306,10 @@ const collectionWindowIdentities = new Map(); // windowId -> { kind, collectionI
 // snapshot through this request/response map (requestId -> { resolve, timer }).
 const pendingLibrarySnapshotRequests = new Map();
 let librarySnapshotRequestCounter = 0;
+// Child-window Lens actions that need the main window's semantic coordinator
+// and full library: requestId -> { resolve, timer }.
+const pendingLensActionRequests = new Map();
+let lensActionRequestCounter = 0;
 // Popped-out image comparisons: windowId -> BrowserWindow. Several may be
 // open at once (different pairs), so this is a Map rather than a single
 // window. The payload is parked per window so one that reloads — or signals
@@ -2656,6 +2660,66 @@ function setupFileOperationHandlers() {
     pending.resolve({
       imageList: payload.imageList,
       directoryPaths: payload.directoryPaths,
+    });
+  });
+
+  // A popped-out Lens window delegates Recompute / Restore to the main window
+  // (it needs the owner's semantic coordinator and full library). Same
+  // request/response bridge as the snapshot request above.
+  ipcMain.handle("collection-window-lens-action", async (event, action) => {
+    const senderIsCollectionWindow = [...collectionWindows.values()].some(
+      (w) => !w.isDestroyed() && w.webContents.id === event.sender.id
+    );
+    if (!senderIsCollectionWindow) {
+      return { success: false, error: "Only collection windows may request Lens actions." };
+    }
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { success: false, error: "The main window is not available." };
+    }
+    if (
+      !action ||
+      typeof action !== "object" ||
+      (action.type !== "recompute" && action.type !== "restore") ||
+      typeof action.lensId !== "string" ||
+      !action.lensId ||
+      (action.type === "restore" && !Array.isArray(action.imageIds))
+    ) {
+      return { success: false, error: "Invalid Lens action." };
+    }
+    const requestId = `lens-action-${Date.now()}-${++lensActionRequestCounter}`;
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingLensActionRequests.delete(requestId);
+        resolve({ success: false, error: "Timed out waiting for the main window." });
+      }, 600000);
+      pendingLensActionRequests.set(requestId, { resolve, timer });
+      try {
+        mainWindow.webContents.send("lens-action-request", requestId, action);
+      } catch (error) {
+        clearTimeout(timer);
+        pendingLensActionRequests.delete(requestId);
+        console.error("Error sending Lens action request:", error);
+        resolve({ success: false, error: error.message });
+      }
+    });
+  });
+
+  ipcMain.on("lens-action-response", (event, data) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (event.sender.id !== mainWindow.webContents.id) return;
+    const requestId = typeof data?.requestId === "string" ? data.requestId : "";
+    const pending = pendingLensActionRequests.get(requestId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingLensActionRequests.delete(requestId);
+    const result = data?.result;
+    if (!result || typeof result !== "object" || typeof result.success !== "boolean") {
+      pending.resolve({ success: false, error: "Invalid Lens action response." });
+      return;
+    }
+    pending.resolve({
+      success: result.success,
+      ...(typeof result.error === "string" ? { error: result.error } : {}),
     });
   });
 

@@ -97,6 +97,7 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
   const [isAddToAlbumOpen, setIsAddToAlbumOpen] = useState(false);
 
   const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
+  const displayStarredFirst = useSettingsStore((state) => state.displayStarredFirst);
   const thumbnailsDisabled = useSettingsStore((state) => state.disableThumbnails);
   // Lenses have their own zoom bucket: the tab's slider must not move the
   // library or Albums grids. `?? 320` backfills a settings file written
@@ -363,7 +364,7 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
   // Open the current Lens in its own window: resolve its member ids against
   // the library and drop images from disconnected folders.
   const handleOpenInNewWindow = useCallback(
-    (info: { id: string; name: string; imageIds: string[] }) => {
+    (info: { id: string; name: string; description?: string; imageIds: string[] }) => {
       const store = useImageStore.getState();
       const byId = new Map(store.images.map((image) => [image.id, image]));
       const unavailable = new Set(
@@ -381,6 +382,7 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
         kind: 'lens',
         collectionId: info.id,
         name: info.name,
+        description: info.description,
         images: memberImages,
         directories: store.directories,
       }).then((opened) => {
@@ -434,6 +436,7 @@ const LensesViewWrapper: React.FC<LensesViewWrapperProps> = ({ onToast }) => {
         searchQuery={searchQuery}
         searchMatcher={searchMatcher}
         sortOrder={sortOrder}
+        displayStarredFirst={displayStarredFirst}
         randomSeed={randomSeed}
         libraryLoading={isLoading || indexingState === 'indexing'}
         unavailableDirectoryIds={unavailableDirectoryIds}

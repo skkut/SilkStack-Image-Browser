@@ -9,6 +9,10 @@ const {
   addImagesToAlbumMock,
   updateAlbumMock,
   deleteAlbumMock,
+  getLensMock,
+  listLensExclusionsMock,
+  updateLensMock,
+  deleteLensMock,
 } = vi.hoisted(() => {
   global.localStorage = {
     getItem: vi.fn().mockReturnValue(null),
@@ -27,6 +31,10 @@ const {
     addImagesToAlbumMock: vi.fn(),
     updateAlbumMock: vi.fn(),
     deleteAlbumMock: vi.fn(),
+    getLensMock: vi.fn(),
+    listLensExclusionsMock: vi.fn(),
+    updateLensMock: vi.fn(),
+    deleteLensMock: vi.fn(),
   };
 });
 
@@ -44,6 +52,62 @@ vi.mock('@ai-images-browser/ai-intelligence', async () => {
     addImagesToAlbum: addImagesToAlbumMock,
     updateAlbum: updateAlbumMock,
     deleteAlbum: deleteAlbumMock,
+    getLens: getLensMock,
+    listLensExclusions: listLensExclusionsMock,
+    updateLens: updateLensMock,
+    deleteLens: deleteLensMock,
+    LensFormModal: (props: any) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'lens-form-modal' },
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'lens-rename-submit',
+            onClick: () => {
+              void props.onSubmit({
+                name: 'Foxes Renamed',
+                concept: 'new concept',
+                description: 'new lens desc',
+                matchStrength: 'broad',
+              });
+            },
+          },
+          'Save changes',
+        ),
+        props.onDelete
+          ? React.createElement(
+              'button',
+              {
+                type: 'button',
+                'data-testid': 'lens-form-delete',
+                onClick: () => props.onDelete(),
+              },
+              'Delete Lens…',
+            )
+          : null,
+      ),
+    LensRemovedPhotosModal: (props: any) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'lens-removed-modal', 'data-count': props.exclusions?.length },
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'lens-restore-all',
+            onClick: () =>
+              void props.onRestore((props.exclusions || []).map((entry: any) => entry.imageId)),
+          },
+          'Restore all',
+        ),
+        React.createElement(
+          'button',
+          { type: 'button', onClick: () => props.onClose() },
+          'Close',
+        ),
+      ),
     TAG_MODEL_OPTIONS: [
       {
         modelId: 'gemma-4-E2B-it-vision-q4f16_1-MLC',
@@ -174,6 +238,7 @@ import CollectionWindow from '../components/CollectionWindow';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import type { CollectionWindowPayload } from '../types';
+import { computeLicenseStamp } from '../services/aiFeatureAccess';
 
 const payloadImage = (n: number, overrides: Record<string, unknown> = {}) => ({
   id: `dir-1::img-${n}.png`,
@@ -225,9 +290,35 @@ beforeEach(() => {
     updatedAt: 2,
   }));
   deleteAlbumMock.mockReset().mockResolvedValue(undefined);
+  getLensMock.mockReset().mockResolvedValue({
+    id: 'lens-1',
+    name: 'Foxes',
+    concept: 'red foxes in snow',
+    description: 'Winter animals',
+    matchStrength: 'balanced',
+    revision: 1,
+    matchState: 'ready',
+    imageCount: 2,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  listLensExclusionsMock.mockReset().mockResolvedValue([]);
+  updateLensMock.mockReset().mockImplementation(async (id: string, patch: any) => ({
+    id,
+    name: patch.name ?? 'Foxes',
+    concept: patch.concept ?? 'red foxes in snow',
+    description: patch.description ?? undefined,
+    matchStrength: patch.matchStrength ?? 'balanced',
+    revision: 2,
+    matchState: 'pending',
+    imageCount: 2,
+    createdAt: 1,
+    updatedAt: 2,
+  }));
+  deleteLensMock.mockReset().mockResolvedValue(undefined);
   alertMock.mockReset();
   (window as any).alert = alertMock;
-  useSettingsStore.setState({ confirmOnDelete: false } as any);
+  useSettingsStore.setState({ confirmOnDelete: false, displayStarredFirst: false } as any);
   useImageStore.setState({
     images: [],
     filteredImages: [],
@@ -255,6 +346,7 @@ beforeEach(() => {
     }),
     exportLoraDataset: vi.fn().mockResolvedValue({ success: true, canceled: true }),
     openDirectory: vi.fn().mockResolvedValue({ success: true }),
+    runCollectionLensAction: vi.fn().mockResolvedValue({ success: true }),
     saveSettings: vi.fn().mockResolvedValue(undefined),
   };
   (window as any).electronAPI = api;
@@ -421,6 +513,35 @@ describe('the popped-out collection window', () => {
     expect(await screen.findByTestId('grid')).toBeTruthy();
   });
 
+  it.each(['album', 'lens'] as const)(
+    'orders starred photos first in a popped-out %s window',
+    async (kind) => {
+      useSettingsStore.setState({ displayStarredFirst: true } as any);
+      const payload: CollectionWindowPayload = {
+        ...PAYLOAD,
+        kind,
+        collectionId: kind === 'album' ? 'album-1' : 'lens-1',
+        name: kind === 'album' ? 'Favourites' : 'Foxes',
+        description: '',
+        imageList: [
+          payloadImage(1),
+          payloadImage(2, { isFavorite: true }),
+          payloadImage(3),
+        ] as any,
+      };
+      await mountWithPayload(payload);
+
+      const openButtons = within(screen.getByTestId('grid'))
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('data-testid')?.startsWith('open-'));
+      expect(openButtons.map((button) => button.textContent)).toEqual([
+        'img-2.png',
+        'img-1.png',
+        'img-3.png',
+      ]);
+    },
+  );
+
   describe('album controls', () => {
     it('shows the album name, description and header actions only for albums', async () => {
       await mountWithPayload();
@@ -526,6 +647,157 @@ describe('the popped-out collection window', () => {
 
       const dialog = await screen.findByTestId('add-to-album-modal');
       expect(dialog.getAttribute('data-count')).toBe('2');
+    });
+  });
+
+  describe('Lens controls', () => {
+    const LENS_PAYLOAD: CollectionWindowPayload = {
+      ...PAYLOAD,
+      kind: 'lens',
+      collectionId: 'lens-1',
+      name: 'Foxes',
+      description: 'Winter animals',
+    };
+
+    const grantAiModelFeatures = () => {
+      const now = Date.now();
+      useSettingsStore.setState({
+        aiFeaturesEnabled: true,
+        licenseStatus: 'valid',
+        licenseKey: 'TEST-KEY',
+        licenseLastValidated: now,
+        licenseStamp: computeLicenseStamp('TEST-KEY', 'valid', now),
+        licenseProduct: 'lifetime',
+      } as any);
+    };
+
+    it('shows Lens controls and no LoRA captioning in a Lens window', async () => {
+      listLensExclusionsMock.mockResolvedValue([
+        {
+          id: 'lens-1::dir-1::img-3.png',
+          lensId: 'lens-1',
+          imageId: 'dir-1::img-3.png',
+          imageName: 'img-3.png',
+          excludedAt: 1,
+        },
+      ]);
+      await mountWithPayload(LENS_PAYLOAD);
+
+      const controls = screen.getByTestId('lens-window-controls');
+      expect(controls).toBeTruthy();
+      expect(await within(controls).findByRole('heading', { name: 'Foxes' })).toBeTruthy();
+      await within(controls).findByText('red foxes in snow');
+      expect(within(controls).getByText('Balanced')).toBeTruthy();
+      expect(within(controls).getByRole('button', { name: '1 removed' })).toBeTruthy();
+      expect(within(controls).getByRole('button', { name: /Recompute/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit Lens' })).toBeTruthy();
+      // Album controls (especially LoRA captions) stay out of Lens windows.
+      expect(screen.queryByTestId('album-window-controls')).toBeNull();
+      expect(screen.queryByRole('button', { name: /LoRA captions/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
+    });
+
+    it('does not show Lens controls in an Album window', async () => {
+      await mountWithPayload();
+      expect(screen.queryByTestId('lens-window-controls')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Edit Lens' })).toBeNull();
+    });
+
+    it('recomputes matches through the main window', async () => {
+      grantAiModelFeatures();
+      await mountWithPayload(LENS_PAYLOAD);
+
+      const button = await screen.findByRole('button', { name: /Recompute/ });
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(button);
+
+      await waitFor(() =>
+        expect(api.runCollectionLensAction).toHaveBeenCalledWith({
+          type: 'recompute',
+          lensId: 'lens-1',
+        }),
+      );
+    });
+
+    it('edits Lens details and requests a recompute when concept or strength changes', async () => {
+      await mountWithPayload(LENS_PAYLOAD);
+
+      fireEvent.click(await waitForButton('Edit Lens'));
+      fireEvent.click(await screen.findByTestId('lens-rename-submit'));
+
+      await waitFor(() =>
+        expect(updateLensMock).toHaveBeenCalledWith('lens-1', {
+          name: 'Foxes Renamed',
+          concept: 'new concept',
+          description: 'new lens desc',
+          matchStrength: 'broad',
+        }),
+      );
+      await waitFor(() =>
+        expect(api.runCollectionLensAction).toHaveBeenCalledWith({
+          type: 'recompute',
+          lensId: 'lens-1',
+        }),
+      );
+      expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'lensesChanged' });
+      await waitFor(() => expect(screen.getByText('Lens: Foxes Renamed')).toBeTruthy());
+    });
+
+    it('deletes a Lens from inside Edit Lens after confirmation', async () => {
+      await mountWithPayload(LENS_PAYLOAD);
+
+      fireEvent.click(await waitForButton('Edit Lens'));
+      const editModal = await screen.findByTestId('lens-form-modal');
+      fireEvent.click(within(editModal).getByTestId('lens-form-delete'));
+
+      const deleteModal = await screen.findByTestId('album-delete-modal');
+      fireEvent.click(within(deleteModal).getByRole('button', { name: 'Delete Lens' }));
+
+      await waitFor(() => expect(deleteLensMock).toHaveBeenCalledWith('lens-1'));
+      expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'lensesChanged' });
+      expect(api.collectionWindowClose).toHaveBeenCalled();
+    });
+
+    it('opens Removed photos and restores through the main window', async () => {
+      const exclusion = {
+        id: 'lens-1::dir-1::img-3.png',
+        lensId: 'lens-1',
+        imageId: 'dir-1::img-3.png',
+        imageName: 'img-3.png',
+        excludedAt: 1,
+      };
+      listLensExclusionsMock
+        .mockResolvedValueOnce([exclusion])
+        .mockResolvedValueOnce([exclusion])
+        .mockResolvedValue([]);
+      await mountWithPayload(LENS_PAYLOAD);
+
+      fireEvent.click(await screen.findByRole('button', { name: '1 removed' }));
+      await waitFor(() => expect(api.requestLibrarySnapshot).toHaveBeenCalled());
+      const modal = await screen.findByTestId('lens-removed-modal');
+      expect(modal.getAttribute('data-count')).toBe('1');
+
+      fireEvent.click(within(modal).getByTestId('lens-restore-all'));
+      await waitFor(() =>
+        expect(api.runCollectionLensAction).toHaveBeenCalledWith({
+          type: 'restore',
+          lensId: 'lens-1',
+          imageIds: ['dir-1::img-3.png'],
+        }),
+      );
+    });
+
+    it('tells the main window when photos are removed from a Lens', async () => {
+      await mountWithPayload(LENS_PAYLOAD);
+      act(() => {
+        useImageStore.setState({ selectedImages: new Set(['dir-1::img-1.png']) });
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove from Lens' }));
+
+      await waitFor(() =>
+        expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'lensesChanged' }),
+      );
     });
   });
 });

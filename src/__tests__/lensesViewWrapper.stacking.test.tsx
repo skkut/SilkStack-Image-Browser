@@ -99,6 +99,18 @@ describe('LensesViewWrapper stacking wiring', () => {
     expect(element.props.disableFocus).toBe(true);
   });
 
+  it('passes the starred-first display preference to LensesView', async () => {
+    useSettingsStore.setState({ displayStarredFirst: true });
+    render(<LensesViewWrapper />);
+
+    await waitFor(() => {
+      expect(captured.props).not.toBeNull();
+    });
+    expect(captured.props!.displayStarredFirst).toBe(true);
+
+    useSettingsStore.setState({ displayStarredFirst: false });
+  });
+
   it('drills into a stack opened from the Lens, narrowed to Lens members', async () => {
     const stackA = {
       id: 'img-a',
