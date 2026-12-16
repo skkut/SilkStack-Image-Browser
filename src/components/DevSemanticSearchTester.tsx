@@ -245,7 +245,7 @@ function TuningSlider({
     <div>
       <div className="flex items-center justify-between mb-1">
         <span className="text-xs text-gray-400">{label}</span>
-        <span className={`text-xs font-mono ${value === null ? 'text-gray-500' : 'text-blue-300'}`}>
+        <span className={`text-xs font-mono ${value === null ? 'text-gray-500' : 'text-blue-700 dark:text-blue-300'}`}>
           {value === null ? `default ${display(defaultValue)}` : display(value)}
         </span>
       </div>
@@ -936,7 +936,7 @@ export default function DevSemanticSearchTester() {
             <span
               className={`px-2 py-0.5 text-xs font-mono rounded-md border font-normal ${
                 useTestStore
-                  ? 'bg-blue-900/40 text-blue-300 border-blue-800'
+                  ? 'bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-500/30 dark:border-blue-800'
                   : 'bg-gray-800 text-gray-300 border-gray-700'
               }`}
               title={useTestStore ? 'Searching the isolated test DB' : 'Searching the library production DB (read-only)'}
@@ -1186,7 +1186,7 @@ export default function DevSemanticSearchTester() {
                 {useTestStore
                   ? `Test indexing lives in its own DB (${testStoreName}) — the library's production store is untouched.`
                   : 'Searching the library production DB — read-only: index actions and clear are disabled.'}
-                {storeSwitching && <span className="text-blue-300"> Switching… (re-restoring worker index)</span>}
+                {storeSwitching && <span className="text-blue-700 dark:text-blue-300"> Switching… (re-restoring worker index)</span>}
               </p>
             </div>
             <div className="space-y-4">
@@ -1324,7 +1324,7 @@ export default function DevSemanticSearchTester() {
                           <span className="text-sm font-medium text-gray-200 truncate" title={isReal ? realPath : undefined}>
                             #{i + 1} {isReal ? basename(realPath) : (fixture?.id ?? hit.imageId)}
                           </span>
-                          <span className="text-xs font-mono text-green-400 shrink-0">
+                          <span className="text-xs font-mono text-green-700 dark:text-green-400 shrink-0">
                             {(hit.score * 100).toFixed(1)}%
                           </span>
                         </div>

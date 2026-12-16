@@ -1196,7 +1196,7 @@ export default function DevVectorSimilarityTester() {
                   <span
                     className={`font-mono text-lg font-semibold ${
                       compareResult.score >= compareResult.effThreshold
-                        ? 'text-green-400'
+                        ? 'text-green-700 dark:text-green-400'
                         : 'text-gray-300'
                     }`}
                   >
@@ -1209,7 +1209,7 @@ export default function DevVectorSimilarityTester() {
                         <span className="font-mono text-gray-300">
                           {compareResult.effThreshold.toFixed(2)}
                         </span>{' '}
-                        — <span className="text-green-400">would merge into one stack</span>
+                        — <span className="text-green-700 dark:text-green-400">would merge into one stack</span>
                       </>
                     ) : (
                       <>
@@ -1222,7 +1222,7 @@ export default function DevVectorSimilarityTester() {
                             share vocabulary. Say so, or a merge the pipeline
                             performs looks like a bug in this readout. */}
                         {compareResult.score >= compareResult.looseThreshold ? (
-                          <span className="text-amber-300">
+                          <span className="text-amber-700 dark:text-amber-300">
                             — in the LOOSE band: merges only if the prompts share
                             vocabulary (≥2 tokens, ≥25% of the shorter one)
                           </span>
@@ -1232,7 +1232,7 @@ export default function DevVectorSimilarityTester() {
                       </>
                     )}
                     {compareResult.crosslingual && (
-                      <span className="ml-2 text-blue-300">
+                      <span className="ml-2 text-blue-700 dark:text-blue-300">
                         cross-lingual (threshold relaxed by {crosslingualDelta.toFixed(2)})
                       </span>
                     )}
@@ -1275,7 +1275,7 @@ export default function DevVectorSimilarityTester() {
                     <span
                       className={`font-mono text-lg font-semibold ${
                         compareResult.lexicalScore >= LEXICAL_MATCH_THRESHOLD
-                          ? 'text-green-400'
+                          ? 'text-green-700 dark:text-green-400'
                           : 'text-gray-300'
                       }`}
                     >
@@ -1288,7 +1288,7 @@ export default function DevVectorSimilarityTester() {
                           <span className="font-mono text-gray-300">
                             {LEXICAL_MATCH_THRESHOLD.toFixed(2)}
                           </span>{' '}
-                          — <span className="text-green-400">would merge (pre-vector engine)</span>
+                          — <span className="text-green-700 dark:text-green-400">would merge (pre-vector engine)</span>
                         </>
                       ) : (
                         <>
@@ -1305,7 +1305,7 @@ export default function DevVectorSimilarityTester() {
 
                 {/* Divergence between the two methods is what threshold tuning is about */}
                 {!compareAgree && (
-                  <div className="flex items-center gap-2 text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2 py-1">
+                  <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2 py-1">
                     methods disagree — the vector and lexical engines reach opposite verdicts on this pair
                   </div>
                 )}
@@ -1375,7 +1375,7 @@ export default function DevVectorSimilarityTester() {
                   {promptClusterReadout.noVectorCount > 0 && (
                     <>
                       {' '}
-                      · <span className="text-amber-300">{promptClusterReadout.noVectorCount} no vector
+                      · <span className="text-amber-700 dark:text-amber-300">{promptClusterReadout.noVectorCount} no vector
                       (self-assigned)</span>
                     </>
                   )}{' '}
@@ -1546,7 +1546,7 @@ export default function DevVectorSimilarityTester() {
                             className="text-xs text-gray-500 shrink-0"
                             title="Vector score (AI) — cosine of this image's stored prompt vector vs the query"
                           >
-                            AI <span className="font-mono text-green-400">{(hit.score * 100).toFixed(1)}%</span>
+                            AI <span className="font-mono text-green-700 dark:text-green-400">{(hit.score * 100).toFixed(1)}%</span>
                           </span>
                         </div>
                         <p className="text-[11px] font-mono text-gray-500 mt-0.5 break-all" title={realPath}>
@@ -1570,7 +1570,7 @@ export default function DevVectorSimilarityTester() {
                             <span
                               className={`font-mono ${
                                 hit.lexicalScore >= LEXICAL_MATCH_THRESHOLD
-                                  ? 'text-green-400'
+                                  ? 'text-green-700 dark:text-green-400'
                                   : 'text-gray-400'
                               }`}
                             >

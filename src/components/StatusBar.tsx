@@ -33,7 +33,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
       {enrichmentProgress && enrichmentProgress.total > 0 && (
         <div className="flex flex-col gap-1 pt-2 border-t border-gray-700">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-blue-400">
+            <span className="text-blue-700 dark:text-blue-400">
               📊 Extracting metadata: {enrichmentProgress.processed} / {enrichmentProgress.total}
             </span>
             <span className="text-gray-400">
@@ -53,7 +53,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
       {hasSemanticIndexJob && (
         <div className="flex flex-col gap-1 pt-2 border-t border-gray-700">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-indigo-400">
+            <span className="text-indigo-700 dark:text-indigo-400">
               ✨ Semantic indexing: {semanticIndexProgress!.current} / {semanticIndexProgress!.total} images
             </span>
             <span className="text-gray-400">

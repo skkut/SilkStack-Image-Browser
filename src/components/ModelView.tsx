@@ -278,7 +278,7 @@ export const ModelView: React.FC<ModelViewProps> = ({ onModelSelect, onBaseModel
               <section key={group.baseModel ?? '__unknown__'} aria-label={group.label}>
                 <div className="flex items-center gap-2 mb-3 pr-1">
                   {group.baseModel ? (
-                    <Boxes className="w-4 h-4 shrink-0 text-indigo-400" />
+                    <Boxes className="w-4 h-4 shrink-0 text-indigo-700 dark:text-indigo-400" />
                   ) : (
                     <Box className="w-4 h-4 shrink-0 text-gray-500" />
                   )}

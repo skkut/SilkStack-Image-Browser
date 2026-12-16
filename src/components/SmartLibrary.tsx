@@ -247,7 +247,7 @@ const Stacks: React.FC = () => {
         >
           <button
             onClick={copyImage}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy to Clipboard
@@ -257,7 +257,7 @@ const Stacks: React.FC = () => {
 
           <button
             onClick={copyPrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.prompt && !(contextMenu.image?.metadata as any)?.prompt}
           >
             <Copy className="w-4 h-4" />
@@ -265,7 +265,7 @@ const Stacks: React.FC = () => {
           </button>
           <button
             onClick={copyNegativePrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.negativePrompt && !(contextMenu.image?.metadata as any)?.negativePrompt}
           >
             <Copy className="w-4 h-4" />
@@ -273,7 +273,7 @@ const Stacks: React.FC = () => {
           </button>
           <button
             onClick={copySeed}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.seed && !(contextMenu.image?.metadata as any)?.seed}
           >
             <Copy className="w-4 h-4" />
@@ -281,7 +281,7 @@ const Stacks: React.FC = () => {
           </button>
           <button
             onClick={copyModel}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.models?.[0] && !(contextMenu.image?.metadata as any)?.model}
           >
             <Copy className="w-4 h-4" />
@@ -292,7 +292,7 @@ const Stacks: React.FC = () => {
 
           <button
             onClick={copyRawMetadata}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.metadata}
           >
             <Copy className="w-4 h-4" />
@@ -307,7 +307,7 @@ const Stacks: React.FC = () => {
           {contextMenu.stackImageIds && contextMenu.stackImageIds.length > 1 && (
             <button
               onClick={selectAllInStack}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <CheckSquare className="w-4 h-4" />
               Select All {contextMenu.stackImageIds.length} Images in Stack
@@ -316,7 +316,7 @@ const Stacks: React.FC = () => {
           {contextMenu.canOpenStackInNewWindow && (
             <button
               onClick={openStackInNewWindow}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <Layers className="w-4 h-4" />
               Open Stack in New Window
@@ -325,7 +325,7 @@ const Stacks: React.FC = () => {
 
           <button
             onClick={copyPath}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy Image Path
@@ -333,7 +333,7 @@ const Stacks: React.FC = () => {
 
           <button
             onClick={openWithNativeViewer}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <ExternalLink className="w-4 h-4" />
             Open in Native Viewer
@@ -341,7 +341,7 @@ const Stacks: React.FC = () => {
 
           <button
             onClick={showInFolder}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Folder className="w-4 h-4" />
             Show in Folder

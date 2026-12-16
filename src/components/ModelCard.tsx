@@ -124,7 +124,7 @@ const ModelCard: React.FC<ModelCardProps> = ({ modelName, images, imageCount, ki
           {displayName}
         </p>
         {isBaseModel && (
-          <span className="mt-1.5 inline-flex items-center rounded border border-indigo-700/50 bg-indigo-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
+          <span className="mt-1.5 inline-flex items-center rounded border border-indigo-500/20 dark:border-indigo-700/50 bg-indigo-500/10 dark:bg-indigo-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-200">
             Base model
           </span>
         )}

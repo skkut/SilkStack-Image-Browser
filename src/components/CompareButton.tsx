@@ -76,7 +76,7 @@ const CompareButton: React.FC<CompareButtonProps> = ({ selectedImages, directori
     <button
       type="button"
       onClick={handleClick}
-      className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
+      className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-700 rounded transition-colors"
       title="Compare selected images (same aspect ratio)"
       aria-label="Compare selected images"
     >

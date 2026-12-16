@@ -295,7 +295,7 @@ const SimilarityStackExpandedViewWrapper: React.FC<SimilarityStackExpandedViewWr
             'border transition-all duration-200 ease-out',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-gray-900',
             allSelected
-              ? 'text-blue-400 bg-blue-500/10 border-blue-500/20 cursor-default'
+              ? 'text-blue-700 dark:text-blue-400 bg-blue-500/10 border-blue-500/20 cursor-default'
               : 'text-gray-400 hover:text-gray-200 hover:bg-white/5 border-transparent',
           ].join(' ')}
         >

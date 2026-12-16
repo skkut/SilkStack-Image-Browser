@@ -499,7 +499,7 @@ export default function DirectoryList({
               onClick={() => setEmojiCategory(cat.name)}
               className={`px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                 emojiCategory === cat.name
-                  ? "text-blue-400 border-b-2 border-blue-400 bg-gray-800"
+                  ? "text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400 bg-gray-800"
                   : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
               }`}
             >
@@ -515,7 +515,7 @@ export default function DirectoryList({
               setFolderEmoji(path, undefined);
               setActiveEmojiPicker(null);
             }}
-            className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-white hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
+            className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
           >
             Clear Emoji
           </button>
@@ -629,8 +629,8 @@ export default function DirectoryList({
                     }}
                     className={`p-1.5 rounded transition-colors ${
                       activeEmojiPicker === child.path
-                        ? "text-blue-400 bg-gray-600"
-                        : "text-gray-400 hover:text-white hover:bg-gray-600"
+                        ? "text-blue-700 dark:text-blue-400 bg-gray-600"
+                        : "text-gray-400 hover:text-gray-100 hover:bg-gray-600"
                     }`}
                     title="Set folder emoji"
                   >
@@ -661,7 +661,7 @@ export default function DirectoryList({
                   className={`p-1.5 rounded transition-colors ${
                     isIndexing
                       ? "text-gray-600 cursor-not-allowed"
-                      : "text-gray-400 hover:text-white hover:bg-gray-600"
+                      : "text-gray-400 hover:text-gray-100 hover:bg-gray-600"
                   }`}
                   title="Refresh folder"
                 >
@@ -722,7 +722,7 @@ export default function DirectoryList({
                   onClick={() => setEmojiCategory(cat.name)}
                   className={`px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                     emojiCategory === cat.name
-                      ? "text-blue-400 border-b-2 border-blue-400 bg-gray-800"
+                      ? "text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400 bg-gray-800"
                       : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
                   }`}
                 >
@@ -738,7 +738,7 @@ export default function DirectoryList({
                   setFolderEmoji(contextMenu.path, undefined);
                   setContextMenu(null);
                 }}
-                className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-white hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
+                className="col-span-6 py-1.5 mb-1 text-[10px] text-gray-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/20 rounded transition-colors border border-dashed border-gray-700"
               >
                 Clear Emoji
               </button>
@@ -807,7 +807,7 @@ export default function DirectoryList({
 
         {!isLibraryRoot(contextMenu.path) && (
           <button
-            className="w-full px-4 py-2 mt-1 pt-2 text-left text-sm text-gray-300 hover:bg-red-900/30 hover:text-red-300 flex items-center gap-2 border-t border-gray-700/60"
+            className="w-full px-4 py-2 mt-1 pt-2 text-left text-sm text-gray-300 hover:bg-red-500/10 dark:hover:bg-red-900/30 hover:text-red-700 dark:hover:text-red-300 flex items-center gap-2 border-t border-gray-700/60"
             onClick={() => {
               handleExcludeFolder(contextMenu.path);
               setContextMenu(null);
@@ -877,7 +877,7 @@ export default function DirectoryList({
                       selectionDisabled
                         ? "cursor-not-allowed opacity-60"
                         : isSelected
-                          ? "bg-blue-500/20 shadow-[0_0_20px_rgba(59,130,246,0.25)] text-blue-400 ring-1 ring-blue-500/40"
+                          ? "bg-blue-500/20 shadow-[0_0_20px_rgba(59,130,246,0.25)] text-blue-700 dark:text-blue-400 ring-1 ring-blue-500/40"
                           : dropTarget === path
                             ? "bg-blue-500/40"
                             : "bg-gray-800/40 hover:bg-gray-800/60 text-gray-400 ring-1 ring-white/5 hover:ring-white/20 hover:shadow-lg hover:shadow-black/20"
@@ -952,7 +952,7 @@ export default function DirectoryList({
               }}
               className={`p-1.5 rounded-md border transition-all ${
                 includeSubfolders
-                  ? "bg-blue-600/20 border-blue-500/30 text-blue-400 hover:bg-blue-600/30"
+                  ? "bg-blue-600/20 border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-600/30"
                   : "bg-transparent border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-700/50"
               }`}
               title={
@@ -978,7 +978,7 @@ export default function DirectoryList({
               className={`p-1 rounded-full transition-colors ${
                 selectionDisabled
                   ? "text-gray-600 cursor-not-allowed opacity-50"
-                  : "text-gray-500 hover:text-red-400 hover:bg-gray-700/50"
+                  : "text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-700/50"
               }`}
               title={
                 selectionDisabled
@@ -1104,8 +1104,8 @@ export default function DirectoryList({
                             }}
                             className={`p-1.5 rounded transition-colors ${
                               activeEmojiPicker === dir.path
-                                ? "text-blue-400 bg-gray-700/50"
-                                : "text-gray-400 hover:text-white hover:bg-gray-700/50"
+                                ? "text-blue-700 dark:text-blue-400 bg-gray-700/50"
+                                : "text-gray-400 hover:text-gray-100 hover:bg-gray-700/50"
                             }`}
                             title="Set folder emoji"
                           >
@@ -1130,7 +1130,7 @@ export default function DirectoryList({
                           disabled={isIndexing || isRefreshing}
                           className={`p-1.5 rounded transition-colors ${
                             isRefreshing
-                              ? "text-blue-400"
+                              ? "text-blue-700 dark:text-blue-400"
                               : isIndexing
                                 ? "text-gray-600 cursor-not-allowed"
                                 : "text-gray-400 hover:text-gray-50 hover:bg-gray-700/50"

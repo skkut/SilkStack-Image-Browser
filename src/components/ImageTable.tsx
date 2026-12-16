@@ -441,7 +441,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
         >
           <button
             onClick={copyImage}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy to Clipboard
@@ -451,7 +451,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
 
           <button
             onClick={copyPrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.prompt}
           >
             <Copy className="w-4 h-4" />
@@ -459,7 +459,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
           </button>
           <button
             onClick={copyNegativePrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.negativePrompt}
           >
             <Copy className="w-4 h-4" />
@@ -467,7 +467,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
           </button>
           <button
             onClick={copySeed}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.seed}
           >
             <Copy className="w-4 h-4" />
@@ -475,7 +475,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
           </button>
           <button
             onClick={copyModel}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.models?.[0]}
           >
             <Copy className="w-4 h-4" />
@@ -486,7 +486,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
 
           <button
               onClick={copyRawMetadata}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
               disabled={!contextMenu.image?.metadata}
             >
               <Copy className="w-4 h-4" />
@@ -501,7 +501,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
           {contextMenu.stackImageIds && contextMenu.stackImageIds.length > 1 && (
             <button
               onClick={selectAllInStack}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <CheckSquare className="w-4 h-4" />
               Select All {contextMenu.stackImageIds.length} Images in Stack
@@ -510,7 +510,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
           {contextMenu.canOpenStackInNewWindow && (
             <button
               onClick={openStackInNewWindow}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <Layers className="w-4 h-4" />
               Open Stack in New Window
@@ -519,7 +519,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
 
           <button
             onClick={copyPath}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy Image Path
@@ -527,7 +527,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
 
           <button
             onClick={openWithNativeViewer}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <ExternalLink className="w-4 h-4" />
             Open in Native Viewer
@@ -535,7 +535,7 @@ const ImageTable: React.FC<ImageTableProps> = ({ images, onImageClick, selectedI
 
           <button
             onClick={showInFolder}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Folder className="w-4 h-4" />
             Show in Folder
@@ -736,7 +736,7 @@ export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, 
   return (
     <div
       className={`border-b border-gray-700 hover:bg-gray-800/50 cursor-pointer transition-colors group grid items-center ${
-        isSelected ? 'bg-blue-900/30 border-blue-700' : ''
+        isSelected ? 'bg-blue-500/10 dark:bg-blue-900/30 border-blue-500/40 dark:border-blue-700' : ''
       }`}
       onClick={handleRowClick}
       onMouseDown={handleRowMouseDown}
@@ -796,7 +796,7 @@ export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, 
               {isSemanticMatch && (
                 // Semantic hit badge — corner sparkle, never blocks clicks.
                 <div
-                  className="absolute top-0.5 right-0.5 z-10 p-0.5 rounded-full bg-purple-500/10 text-purple-400 pointer-events-none"
+                  className="absolute top-0.5 right-0.5 z-10 p-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-400 pointer-events-none"
                   title="Semantic match"
                 >
                   <Sparkles className="h-3 w-3" />
@@ -806,7 +806,7 @@ export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, 
                 // AI-tag badge — bottom corner so it can coexist with the
                 // semantic sparkle on the same 48px thumbnail.
                 <div
-                  className="absolute bottom-0.5 right-0.5 z-10 p-0.5 rounded-full bg-cyan-500/10 text-cyan-400 pointer-events-none"
+                  className="absolute bottom-0.5 right-0.5 z-10 p-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 pointer-events-none"
                   title="AI tag"
                 >
                   <Tag className="h-3 w-3" />
@@ -848,9 +848,9 @@ export const ImageTableRow: React.FC<ImageTableRowProps> = React.memo(({ image, 
           const steps = image.steps || (image.metadata as any)?.steps || (image.metadata as any)?.normalizedMetadata?.steps;
           return steps ? (
             <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-              steps < 20 ? 'bg-green-900/40 text-green-300' :
-              steps < 35 ? 'bg-blue-900/40 text-blue-300' :
-              'bg-orange-900/40 text-orange-300'
+              steps < 20 ? 'bg-green-500/10 dark:bg-green-900/40 text-green-700 dark:text-green-300' :
+              steps < 35 ? 'bg-blue-500/10 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300' :
+              'bg-orange-500/10 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300'
             }`}>
               {steps}
             </span>

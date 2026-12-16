@@ -464,7 +464,7 @@ export const ImageCard: React.FC<ImageCardProps> = React.memo(({ image, onImageC
           // pointer-events so it never blocks card click/drag (title is
           // self-documentation).
           <div
-            className="absolute top-2 right-10 z-10 p-1 rounded-full bg-purple-500/10 text-purple-400 pointer-events-none"
+            className="absolute top-2 right-10 z-10 p-1 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-400 pointer-events-none"
             title="Semantic match"
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -476,7 +476,7 @@ export const ImageCard: React.FC<ImageCardProps> = React.memo(({ image, onImageC
           // auto-tag pass wrote a synonym or subject category for this image.
           // Sits left of the semantic badge; same pointer-events rule.
           <div
-            className="absolute top-2 right-16 z-10 p-1 rounded-full bg-cyan-500/10 text-cyan-400 pointer-events-none"
+            className="absolute top-2 right-16 z-10 p-1 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 pointer-events-none"
             title="AI tag"
           >
             <Tag className="h-3.5 w-3.5" />
@@ -1486,7 +1486,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
         >
           <button
             onClick={copyImage}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy to Clipboard
@@ -1496,7 +1496,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
           <button
             onClick={copyPrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.prompt && !(contextMenu.image?.metadata as any)?.prompt}
           >
             <Copy className="w-4 h-4" />
@@ -1504,7 +1504,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
           </button>
           <button
             onClick={copyNegativePrompt}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.negativePrompt && !(contextMenu.image?.metadata as any)?.negativePrompt}
           >
             <Copy className="w-4 h-4" />
@@ -1512,7 +1512,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
           </button>
           <button
             onClick={copySeed}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.seed && !(contextMenu.image?.metadata as any)?.seed}
           >
             <Copy className="w-4 h-4" />
@@ -1520,7 +1520,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
           </button>
           <button
             onClick={copyModel}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             disabled={!contextMenu.image?.models?.[0] && !(contextMenu.image?.metadata as any)?.model}
           >
             <Copy className="w-4 h-4" />
@@ -1532,7 +1532,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
           <button
               onClick={copyRawMetadata}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
               disabled={!contextMenu.image?.metadata}
             >
               <Copy className="w-4 h-4" />
@@ -1547,7 +1547,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
           {contextMenu.stackImageIds && contextMenu.stackImageIds.length > 1 && (
             <button
               onClick={selectAllInStack}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <CheckSquare className="w-4 h-4" />
               Select All {contextMenu.stackImageIds.length} Images in Stack
@@ -1556,7 +1556,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
           {contextMenu.canOpenStackInNewWindow && (
             <button
               onClick={openStackInNewWindow}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
             >
               <Layers className="w-4 h-4" />
               Open Stack in New Window
@@ -1565,7 +1565,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
           <button
             onClick={copyPath}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Copy className="w-4 h-4" />
             Copy Image Path
@@ -1573,7 +1573,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
           <button
             onClick={openWithNativeViewer}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <ExternalLink className="w-4 h-4" />
             Open in Native Viewer
@@ -1581,7 +1581,7 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
 
           <button
             onClick={showInFolder}
-            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-white transition-colors flex items-center gap-2"
+            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 hover:text-gray-50 transition-colors flex items-center gap-2"
           >
             <Folder className="w-4 h-4" />
             Show in Folder

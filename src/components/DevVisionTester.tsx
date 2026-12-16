@@ -606,7 +606,7 @@ export default function DevVisionTester() {
               </button>
             </div>
             {imageError && (
-              <p className="text-xs text-red-500 mt-2" role="alert">{imageError}</p>
+              <p className="text-xs text-red-700 dark:text-red-400 mt-2" role="alert">{imageError}</p>
             )}
             <p className={`${helperClass} mt-2`}>
               Vision models accept a fixed 768×768 input (256 soft tokens).
@@ -650,7 +650,7 @@ export default function DevVisionTester() {
             </div>
 
             {descError && (
-              <p className="text-xs text-red-500 mt-3" role="alert">{descError}</p>
+              <p className="text-xs text-red-700 dark:text-red-400 mt-3" role="alert">{descError}</p>
             )}
 
             <div className="flex flex-wrap items-center gap-3 mt-4">
@@ -799,7 +799,7 @@ export default function DevVisionTester() {
             </div>
 
             {textError && (
-              <p className="text-xs text-red-500 mt-3" role="alert">{textError}</p>
+              <p className="text-xs text-red-700 dark:text-red-400 mt-3" role="alert">{textError}</p>
             )}
 
             <div className="flex flex-wrap items-center gap-3 mt-4">

@@ -56,7 +56,7 @@ const ActionToolbar: React.FC<ActionToolbarProps> = ({
           {sortOrder === 'random' && onReshuffle && (
             <button
               onClick={onReshuffle}
-              className="p-1.5 text-gray-400 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-md transition-colors"
+              className="p-1.5 text-gray-400 hover:text-gray-100 bg-gray-700 hover:bg-gray-600 rounded-md transition-colors"
               title="Reshuffle Random Order"
             >
               <RefreshCw className="h-4 w-4" />
@@ -96,10 +96,10 @@ const ActionToolbar: React.FC<ActionToolbarProps> = ({
               <div className="border-l border-gray-600 h-6 mx-2"></div>
               <div className="flex items-center gap-4">
                 <span className="text-gray-300">{selectedCount} selected</span>
-                <button onClick={onClearSelection} className="text-blue-400 hover:text-blue-300">
+                <button onClick={onClearSelection} className="text-blue-700 dark:text-blue-400 hover:text-blue-600 dark:hover:text-blue-300">
                   Clear Selection
                 </button>
-                <button onClick={onDeleteSelected} className="text-red-500 hover:text-red-400">
+                <button onClick={onDeleteSelected} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
                   Delete Selected
                 </button>
               </div>
@@ -112,7 +112,7 @@ const ActionToolbar: React.FC<ActionToolbarProps> = ({
       {enrichmentProgress && enrichmentProgress.total > 0 && (
         <div className="px-4 py-2 bg-gray-800/60 rounded-lg border border-gray-700">
           <div className="flex justify-between items-center text-xs mb-1">
-            <span className="text-blue-400">
+            <span className="text-blue-700 dark:text-blue-400">
               📊 Extracting metadata: {enrichmentProgress.processed} / {enrichmentProgress.total}
             </span>
             <span className="text-gray-400">
