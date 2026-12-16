@@ -19,7 +19,9 @@ const PUSH_DEBOUNCE_MS = 400;
 
 interface CollectionStorageModule {
   listAlbumItems?: (albumId: string) => Promise<Array<{ imageId: string }>>;
-  getAlbum?: (albumId: string) => Promise<{ name?: string } | null>;
+  getAlbum?: (
+    albumId: string,
+  ) => Promise<{ name?: string; description?: string | null } | null>;
   listLensItems?: (lensId: string) => Promise<Array<{ imageId: string }>>;
   getLens?: (lensId: string) => Promise<{ name?: string } | null>;
   subscribeAlbums?: (listener: () => void) => () => void;
@@ -178,12 +180,19 @@ export function useCollectionWindowSync(): void {
             );
             const name =
               collection?.name ?? lastLabelRef.current.get(windowId) ?? '';
+            const albumDescription =
+              identity.kind === 'album' &&
+              collection &&
+              'description' in collection
+                ? (collection as { description?: string | null }).description ?? ''
+                : undefined;
             const payload = buildCollectionWindowPayload(
               identity.kind,
               identity.collectionId,
               name,
               visibleMembers,
               directories,
+              albumDescription,
             );
             const signature = JSON.stringify(payload);
             if (lastSentRef.current.get(windowId) === signature) continue;

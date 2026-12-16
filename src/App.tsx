@@ -46,6 +46,7 @@ import { fetchMainProcessGpuInfo } from './services/mainProcessGpu';
 import { revalidateLicenseIfDue } from './services/licenseRevalidation';
 import { processingQueue } from './services/processingQueue';
 import { buildCacheId, isRelocatedPath } from './services/imageRelocation';
+import { collectDirectoryPaths } from './services/stackWindowService';
 
 export default function App() {
   // Runtime gate: AI features (Stacks view, smart stacking, auto-tag)
@@ -1390,6 +1391,21 @@ export default function App() {
         }
         return;
       }
+      if (action?.type === 'albumsChanged') {
+        // A popped-out Album window wrote shared album storage directly. The
+        // storage listeners live in this renderer, so re-announce the change
+        // locally: AlbumsView/ImageAlbumsSection reload and useCollectionWindowSync
+        // pushes a fresh snapshot back to open windows.
+        try {
+          const module = await import('@ai-images-browser/ai-intelligence');
+          const notify = (module as unknown as { notifyAlbumsChanged?: () => void })
+            .notifyAlbumsChanged;
+          if (typeof notify === 'function') notify();
+        } catch {
+          // Module unavailable — nothing to refresh in this build.
+        }
+        return;
+      }
       if (action?.type === 'unmerge' && Array.isArray(action.imageIds)) {
         await useImageStore.getState().unmergeImagesFromStack(action.imageIds);
         return;
@@ -1433,6 +1449,40 @@ export default function App() {
       void applyChildWindowAction(action);
     });
   }, [applyChildWindowAction]);
+
+  // A popped-out Album window's "Add photos" picker asks for the loaded
+  // library list. Answer with a slim snapshot (only fields the picker needs)
+  // so a large library doesn't ship its full metadata over IPC.
+  useEffect(() => {
+    if (!window.electronAPI?.onLibrarySnapshotRequest) return;
+    const api = window.electronAPI;
+    return api.onLibrarySnapshotRequest((requestId) => {
+      if (typeof requestId !== 'string' || !requestId) return;
+      const store = useImageStore.getState();
+      const unavailable = new Set(
+        store.directories
+          .filter((directory) => directory.isConnected === false)
+          .map((directory) => directory.id),
+      );
+      const availableImages = store.images.filter(
+        (image) => !image.directoryId || !unavailable.has(image.directoryId),
+      );
+      const imageList = availableImages.map((image) => ({
+        id: image.id,
+        name: image.name,
+        directoryId: image.directoryId,
+        fileType: image.fileType,
+        prompt: typeof image.prompt === 'string' ? image.prompt : undefined,
+        lastModified: image.lastModified,
+        dimensions: image.dimensions,
+        handlePath: (image.handle as { _filePath?: string } | undefined)?._filePath,
+      }));
+      api.respondLibrarySnapshot?.(requestId, {
+        imageList,
+        directoryPaths: collectDirectoryPaths(availableImages, store.directories),
+      });
+    });
+  }, []);
 
   // A child window's Ctrl+Z is forwarded by the main process: the undo stack
   // is owned by this window's store, so the gesture runs here.

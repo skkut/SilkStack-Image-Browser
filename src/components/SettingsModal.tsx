@@ -835,10 +835,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
                       <div className="bg-gray-900/80 p-5 rounded-xl border border-gray-700/50 shadow-sm transition-all hover:border-gray-600">
                         <label htmlFor="ai-tag-model" className="text-sm font-medium text-gray-200 block mb-1">
-                          Auto-tagging model
+                          Choose Auto Tag and Caption Model
                         </label>
                         <p className="text-sm text-gray-400 mb-4 leading-relaxed">
-                          Generates tags from image prompts when you run auto-tagging. The worker stays resident between runs — switching models here applies on the next run. Use the footer eject to unload it early.
+                          Choose the model used to generate tags when you run auto-tagging and to generate LoRA captions for photos in Albums. Vision-capable models are required for image captioning. The worker stays resident between runs — switching models here applies on the next run. Use the footer eject to unload it early.
                         </p>
                         {tagModelOptions === null ? (
                           <select disabled data-testid="ai-tag-model-select" className="bg-gray-700/50 text-gray-400 border border-gray-700 rounded-lg px-3 py-1.5 text-sm cursor-not-allowed">

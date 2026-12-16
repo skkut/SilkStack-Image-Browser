@@ -54,6 +54,21 @@ export interface ElectronAPI {
     canceled?: boolean;
     error?: string;
   }>;
+  /**
+   * Export an Albums LoRA dataset: opens the native directory picker and
+   * writes each captioned item's image plus a same-stem `.txt` caption file.
+   * Source paths are validated against the allowed library folders in main.
+   */
+  exportLoraDataset: (payload: {
+    items: Array<{ sourcePath: string; fileName: string; caption: string }>;
+  }) => Promise<{
+    success: boolean;
+    canceled?: boolean;
+    folder?: string;
+    exported?: number;
+    errors?: string[];
+    error?: string;
+  }>;
   showSaveDialog: (options: {
     title?: string;
     defaultPath?: string;
@@ -623,6 +638,17 @@ export interface ElectronAPI {
   onCollectionWindowClosed: (
     callback: (data: { windowId: number }) => void,
   ) => () => void;
+  /**
+   * Child → main: ask the main window for a slim snapshot of the loaded
+   * library (used by the "Add photos" picker in a popped-out Album window).
+   * Resolves null when the main window cannot answer.
+   */
+  requestLibrarySnapshot: () => Promise<LibrarySnapshotPayload | null>;
+  /** Main-window side: answer one library snapshot request by id. */
+  onLibrarySnapshotRequest: (
+    callback: (requestId: string) => void,
+  ) => () => void;
+  respondLibrarySnapshot: (requestId: string, payload: LibrarySnapshotPayload) => void;
 
   // Compare Window (exactly two same-shaped images overlaid with a hover split)
   openCompareWindow: (
@@ -724,9 +750,22 @@ export interface CollectionWindowPayload {
   collectionId: string;
   /** Display name of the Album or Lens (also drives the OS window title). */
   name: string;
+  /** Album description (empty string for albums without one; absent on old payloads). */
+  description?: string;
   /** Serialized `IndexedImage[]` — handles stripped, thumbnail state reset. */
   imageList: any[];
   /** `directoryId -> absolute folder path` for the child's file operations. */
+  directoryPaths: Record<string, string>;
+}
+
+/**
+ * Slim library snapshot handed to a popped-out Album window's "Add photos"
+ * picker. Carries only the fields the picker renders/searches and the paths
+ * needed to read thumbnails/media — not the full metadata of every image.
+ */
+export interface LibrarySnapshotPayload {
+  imageList: Array<Record<string, unknown>>;
+  /** `directoryId -> absolute folder path`. */
   directoryPaths: Record<string, string>;
 }
 
@@ -739,7 +778,13 @@ export interface CollectionWindowPayload {
 export type CollectionWindowAction =
   | { type: 'toggleFavorite'; imageId: string }
   | { type: 'toggleFavorites'; imageIds: string[] }
-  | { type: 'delete'; imageIds: string[] };
+  | { type: 'delete'; imageIds: string[] }
+  /**
+   * The child wrote shared album storage (rename, delete, add/remove photos).
+   * Storage change listeners are per-renderer, so this asks the owner window to
+   * refresh its album views and push fresh snapshots to open windows.
+   */
+  | { type: 'albumsChanged' };
 
 declare global {
   interface Window {

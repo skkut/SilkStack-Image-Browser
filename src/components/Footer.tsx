@@ -17,6 +17,8 @@ interface FooterProps {
   clusteringProgress?: { current: number; total: number; message: string } | null;
   similarityGroupProgress?: { current: number; total: number; message: string } | null;
   showStackingToggle?: boolean;
+  /** Hide the grid/list switch in child windows that only render a grid. */
+  showViewModeToggle?: boolean;
   showSmartActions?: boolean;
   showAutoTag?: boolean;
   onCluster?: () => void;
@@ -152,6 +154,7 @@ const Footer: React.FC<FooterProps> = ({
   clusteringProgress,
   similarityGroupProgress,
   showStackingToggle = false,
+  showViewModeToggle = true,
   showSmartActions = false,
   showAutoTag = false,
   onCluster,
@@ -554,9 +557,11 @@ const Footer: React.FC<FooterProps> = ({
       </div>
       <div className="flex items-center gap-3 border-l border-gray-700/50 pl-3">
         <ImageSizeSlider />
-        <button onClick={() => onViewModeChange(viewMode === 'grid' ? 'list' : 'grid')} className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-lg transition-all hover:shadow-md" title={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}>
-          {viewMode === 'grid' ? <List size={18} /> : <Grid3X3 size={18} />}
-        </button>
+        {showViewModeToggle && (
+          <button onClick={() => onViewModeChange(viewMode === 'grid' ? 'list' : 'grid')} className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-lg transition-all hover:shadow-md" title={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}>
+            {viewMode === 'grid' ? <List size={18} /> : <Grid3X3 size={18} />}
+          </button>
+        )}
       </div>
     </footer>
   );

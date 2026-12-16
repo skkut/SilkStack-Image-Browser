@@ -36,11 +36,13 @@ describe('collectionWindowService', () => {
       'Favourites',
       [image('old', 100), image('new', 300)],
       [{ id: 'C:/images', path: 'C:/images' }],
+      'For training',
     );
 
     expect(payload.kind).toBe('album');
     expect(payload.collectionId).toBe('album-1');
     expect(payload.name).toBe('Favourites');
+    expect(payload.description).toBe('For training');
     expect(payload.imageList.map((entry: any) => entry.id)).toEqual(['new', 'old']);
     expect((payload.imageList[0] as any).handle).toBeUndefined();
     expect((payload.imageList[0] as any).thumbnailUrl).toBeUndefined();

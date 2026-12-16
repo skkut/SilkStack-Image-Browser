@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setCurrentDirectory: (dirPath) => ipcRenderer.invoke('set-current-directory', dirPath),
   updateAllowedPaths: (paths) => ipcRenderer.invoke('update-allowed-paths', paths),
   showDirectoryDialog: () => ipcRenderer.invoke('show-directory-dialog'),
+  exportLoraDataset: (payload) => ipcRenderer.invoke('export-lora-dataset', payload),
   showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options),
   showItemInFolder: (filePath) => ipcRenderer.invoke('show-item-in-folder', filePath),
   openDirectory: (dirPath) => ipcRenderer.invoke('open-directory', dirPath),
@@ -377,6 +378,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.removeListener('collection-window-closed', handler);
     };
   },
+  // Child → main window: slim library snapshot for the "Add photos" picker.
+  requestLibrarySnapshot: () => ipcRenderer.invoke('collection-window-library-snapshot'),
+  onLibrarySnapshotRequest: (callback) => {
+    const handler = (event, requestId) => callback(requestId);
+    ipcRenderer.on('library-snapshot-request', handler);
+    return () => {
+      ipcRenderer.removeListener('library-snapshot-request', handler);
+    };
+  },
+  respondLibrarySnapshot: (requestId, payload) =>
+    ipcRenderer.send('library-snapshot-response', { requestId, payload }),
 
   // Compare Window — two images overlaid with a hover-driven split
   openCompareWindow: (data) => ipcRenderer.invoke('open-compare-window', data),

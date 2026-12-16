@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Aperture, Images, Minus, Star, Trash2, X } from 'lucide-react';
+import {
+  Aperture,
+  FileText,
+  FolderPlus,
+  ImagePlus,
+  Images,
+  Loader2,
+  Minus,
+  Pencil,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   type CollectionWindowPayload,
   type Directory,
@@ -9,6 +21,8 @@ import {
 import ImageGrid from './ImageGrid';
 import ImageContextMenu from './ImageContextMenu';
 import SimilarityStackExpandedViewWrapper from './SimilarityStackExpandedViewWrapper';
+import Footer from './Footer';
+import CompareButton from './CompareButton';
 import { useContextMenu } from '../hooks/useContextMenu';
 import { buildSubGroups } from '../hooks/useImageStacking';
 import { getImageMediaUrl } from '../utils/mediaUrl';
@@ -16,6 +30,9 @@ import { compactOpenHint } from '../hooks/useImageSelection';
 import { serializeStackImages } from '../services/stackWindowService';
 import { FileOperations } from '../services/fileOperations';
 import { collectGroupMembers } from '../utils/stackGroupKey';
+import { getImageAbsolutePath } from '../utils/pathUtils';
+import { thumbnailManager } from '../services/thumbnailManager';
+import { useAlbumLoraCaptionsAdapter } from '../hooks/useAlbumLoraCaptionsAdapter';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
 
@@ -38,6 +55,19 @@ import { useImageStore } from '../store/useImageStore';
  */
 
 const DRAG_BAR_HEIGHT = 32;
+
+const ALBUM_HEADER_SECONDARY =
+  'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-300 hover:text-gray-100 hover:bg-gray-700/60 border border-gray-700/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+const ALBUM_HEADER_PRIMARY =
+  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+
+const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mkv', '.mov', '.avi', '.m4v'];
+
+const isVideoSnapshot = (raw: any): boolean => {
+  if (typeof raw?.fileType === 'string' && raw.fileType.startsWith('video/')) return true;
+  const name = typeof raw?.name === 'string' ? raw.name.toLowerCase() : '';
+  return VIDEO_EXTENSIONS.some((extension) => name.endsWith(extension));
+};
 
 const TEXT_ENTRY_INPUT_TYPES = new Set([
   'text', 'search', 'email', 'url', 'password', 'tel', 'number',
@@ -112,6 +142,84 @@ const buildDirectories = (paths: Record<string, string>): Directory[] =>
     } as unknown as Directory;
   });
 
+interface CollectionAlbumRecord {
+  id: string;
+  name: string;
+  description?: string;
+  coverImageId?: string;
+  imageCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * The subset of the premium module's exports a popped-out Album window uses
+ * for its album controls. Loaded lazily like the existing remove handler so
+ * the open-source build (or a Lens window) pays nothing until needed.
+ */
+interface CollectionModuleNamespace {
+  AlbumLoraCaptionsModal?: React.ComponentType<any>;
+  AlbumImagePickerModal?: React.ComponentType<any>;
+  AlbumFormModal?: React.ComponentType<any>;
+  AlbumModal?: React.ComponentType<any>;
+  AddToAlbumDialog?: React.ComponentType<any>;
+  getAlbum?: (albumId: string) => Promise<CollectionAlbumRecord | null>;
+  listAlbumItems?: (albumId: string) => Promise<Array<{ imageId: string }>>;
+  addImagesToAlbum?: (
+    albumId: string,
+    refs: Array<{ id: string; name?: string; directoryId?: string }>,
+  ) => Promise<number>;
+  updateAlbum?: (
+    albumId: string,
+    patch: { name?: string; description?: string | null },
+  ) => Promise<CollectionAlbumRecord>;
+  deleteAlbum?: (albumId: string) => Promise<void>;
+  removeImagesFromAlbum?: (albumId: string, imageIds: string[]) => Promise<void>;
+  removeImagesFromLens?: (
+    lensId: string,
+    refs: Array<{ id: string; name?: string; directoryId?: string }>,
+  ) => Promise<unknown>;
+}
+
+const COLLECTION_MODULE_EXPORTS: Array<keyof CollectionModuleNamespace> = [
+  'AlbumLoraCaptionsModal',
+  'AlbumImagePickerModal',
+  'AlbumFormModal',
+  'AlbumModal',
+  'AddToAlbumDialog',
+  'getAlbum',
+  'listAlbumItems',
+  'addImagesToAlbum',
+  'updateAlbum',
+  'deleteAlbum',
+  'removeImagesFromAlbum',
+  'removeImagesFromLens',
+];
+
+function adoptCollectionModule(namespace: unknown): CollectionModuleNamespace {
+  const adopted: Record<string, unknown> = {};
+  for (const key of COLLECTION_MODULE_EXPORTS) {
+    try {
+      const value = (namespace as Record<string, unknown> | null | undefined)?.[key];
+      if (value !== undefined) adopted[key] = value;
+    } catch {
+      // Test mocks may be proxies that throw on unknown exports.
+    }
+  }
+  return adopted as CollectionModuleNamespace;
+}
+
+let collectionModulePromise: Promise<CollectionModuleNamespace | null> | null = null;
+
+function loadCollectionModule(): Promise<CollectionModuleNamespace | null> {
+  if (!collectionModulePromise) {
+    collectionModulePromise = import('@ai-images-browser/ai-intelligence')
+      .then((namespace) => adoptCollectionModule(namespace))
+      .catch(() => null);
+  }
+  return collectionModulePromise;
+}
+
 const CollectionWindow: React.FC = () => {
   const images = useImageStore((state) => state.images);
   const selectedImages = useImageStore((state) => state.selectedImages);
@@ -121,9 +229,22 @@ const CollectionWindow: React.FC = () => {
   const randomSeed = useImageStore((state) => state.randomSeed);
   const displayStarredFirst = useSettingsStore((state) => state.displayStarredFirst);
   const stackGroupByDimensions = useSettingsStore((state) => state.stackGroupByDimensions);
+  const alwaysShowFilenames = useSettingsStore((state) => state.alwaysShowFilenames);
+  const disableThumbnails = useSettingsStore((state) => state.disableThumbnails);
+  const viewZoomLevels = useSettingsStore((state) => state.viewZoomLevels);
   const [payload, setPayload] = useState<CollectionWindowPayload | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [collectionModule, setCollectionModule] = useState<CollectionModuleNamespace | null>(null);
+  const [albumRecord, setAlbumRecord] = useState<CollectionAlbumRecord | null>(null);
+  const [dialog, setDialog] = useState<
+    'lora-captions' | 'add-photos' | 'rename' | 'delete' | null
+  >(null);
+  const [deletingAlbum, setDeletingAlbum] = useState(false);
+  const [addPhotosBusy, setAddPhotosBusy] = useState(false);
+  const [pickerImages, setPickerImages] = useState<IndexedImage[]>([]);
+  const [pickerAlbumItems, setPickerAlbumItems] = useState<Array<{ imageId: string }>>([]);
+  const [isAddToAlbumOpen, setIsAddToAlbumOpen] = useState(false);
   const objectUrlsRef = useRef<string[]>([]);
 
   // The stack drill-down inside a collection window renders its own context
@@ -169,6 +290,86 @@ const CollectionWindow: React.FC = () => {
     applyTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
   }, []);
 
+  // ── Premium module exports (album controls use them lazily) ──────────
+  useEffect(() => {
+    let cancelled = false;
+    void loadCollectionModule().then((module) => {
+      if (!cancelled && module) setCollectionModule(module);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const albumId = payload?.kind === 'album' ? payload.collectionId : null;
+  useEffect(() => {
+    if (!albumId || !collectionModule?.getAlbum) {
+      setAlbumRecord(null);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(collectionModule.getAlbum(albumId))
+      .then((record) => {
+        if (!cancelled) setAlbumRecord(record ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setAlbumRecord(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [albumId, collectionModule]);
+
+  // Host-side LoRA caption adapter shared with the Albums tab. A child window
+  // resolves file paths from its snapshot's directory map (the reconstructed
+  // handles carry `_filePath` too).
+  const resolveCaptionImagePath = useCallback(
+    (image: { id: string; name?: string }): string => {
+      const state = useImageStore.getState();
+      const concrete =
+        state.images.find((candidate) => candidate.id === image.id) ??
+        (image as unknown as IndexedImage);
+      const directoryPath =
+        (concrete.directoryId &&
+          payload?.directoryPaths[concrete.directoryId]) ||
+        '';
+      return getImageAbsolutePath(concrete, directoryPath);
+    },
+    [payload],
+  );
+  const loraCaptionsAdapter = useAlbumLoraCaptionsAdapter(resolveCaptionImagePath);
+
+  const handleRequestThumbnail = useCallback((imageId: string) => {
+    const current = useImageStore.getState().images.find((image) => image.id === imageId);
+    if (current) {
+      void thumbnailManager.ensureThumbnail(current);
+    }
+  }, []);
+
+  const collectionDirectories = useMemo(
+    () => buildDirectories(payload?.directoryPaths ?? {}),
+    [payload?.directoryPaths],
+  );
+  const collectionImageSize =
+    viewZoomLevels?.[payload?.kind === 'album' ? 'albums' : 'lenses'] ?? 320;
+
+  const activeAlbum = useMemo<CollectionAlbumRecord | null>(() => {
+    if (!payload || payload.kind !== 'album') return null;
+    const description =
+      payload.description !== undefined
+        ? payload.description || undefined
+        : albumRecord?.description;
+    return {
+      id: payload.collectionId,
+      name: payload.name || albumRecord?.name || 'Album',
+      ...(description ? { description } : {}),
+      imageCount: images.length,
+      createdAt: albumRecord?.createdAt ?? 0,
+      updatedAt: albumRecord?.updatedAt ?? 0,
+      ...(albumRecord?.coverImageId ? { coverImageId: albumRecord.coverImageId } : {}),
+    };
+  }, [payload, albumRecord, images.length]);
+
   // ── Payload handshake ────────────────────────────────────────────────
   useEffect(() => {
     if (!window.electronAPI?.onCollectionWindowUpdate) return;
@@ -201,6 +402,7 @@ const CollectionWindow: React.FC = () => {
           images: next,
           filteredImages: next,
           directories,
+          activeView: data.kind === 'album' ? 'albums' : 'lenses',
           annotations: new Map<string, ImageAnnotations>(),
           selectedFolders: new Set<string>(),
           excludedFolders: new Set<string>(),
@@ -333,6 +535,9 @@ const CollectionWindow: React.FC = () => {
       }
       if (event.key !== 'Escape') return;
       if (isTextEntryTarget(event.target)) return;
+      // An open album dialog owns Escape (its own shell closes it); only an
+      // otherwise idle window closes on Escape.
+      if (dialog !== null || isAddToAlbumOpen) return;
       // Escape leaves an open stack drill-down back to the collection first;
       // a second Escape closes the window.
       if (useImageStore.getState().libraryStackContext) {
@@ -344,7 +549,7 @@ const CollectionWindow: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose]);
+  }, [dialog, handleClose, isAddToAlbumOpen]);
 
   // ── Local snapshot edits ─────────────────────────────────────────────
   const removeImagesFromLocal = useCallback((imageIds: string[]) => {
@@ -459,21 +664,18 @@ const CollectionWindow: React.FC = () => {
 
     setIsRemoving(true);
     try {
-      const module = await import('@ai-images-browser/ai-intelligence');
+      const module = await loadCollectionModule();
+      if (!module) throw new Error('AI module is unavailable.');
       if (payload.kind === 'album') {
-        const remove = (module as unknown as {
-          removeImagesFromAlbum?: (albumId: string, imageIds: string[]) => Promise<void>;
-        }).removeImagesFromAlbum;
-        if (!remove) throw new Error('Album storage is unavailable.');
+        const remove = module.removeImagesFromAlbum;
+        if (typeof remove !== 'function') throw new Error('Album storage is unavailable.');
         await remove(payload.collectionId, ids);
+        // Shared storage is not broadcast across renderers — ask the owner
+        // window to refresh its albums and push fresh snapshots.
+        window.electronAPI?.collectionWindowAction?.({ type: 'albumsChanged' });
       } else {
-        const remove = (module as unknown as {
-          removeImagesFromLens?: (
-            lensId: string,
-            images: Array<{ id: string; name?: string; directoryId?: string }>,
-          ) => Promise<unknown>;
-        }).removeImagesFromLens;
-        if (!remove) throw new Error('Lens storage is unavailable.');
+        const remove = module.removeImagesFromLens;
+        if (typeof remove !== 'function') throw new Error('Lens storage is unavailable.');
         const refs = ids.map((id) => {
           const image = state.images.find((candidate) => candidate.id === id);
           return { id, name: image?.name, directoryId: image?.directoryId };
@@ -491,6 +693,117 @@ const CollectionWindow: React.FC = () => {
       setIsRemoving(false);
     }
   }, [payload, isRemoving, isDeleting, removeImagesFromLocal]);
+
+  // ── Album controls (popped-out Album window) ──────────────────────────
+  const handleOpenAddPhotos = useCallback(async () => {
+    if (!payload || payload.kind !== 'album' || addPhotosBusy) return;
+    if (!collectionModule?.AlbumImagePickerModal) return;
+    const requestSnapshot = window.electronAPI?.requestLibrarySnapshot;
+    if (!requestSnapshot) {
+      window.alert('Adding photos requires the desktop app.');
+      return;
+    }
+    setAddPhotosBusy(true);
+    try {
+      const snapshot = await requestSnapshot();
+      if (!snapshot || !Array.isArray(snapshot.imageList)) {
+        throw new Error('The library could not be loaded.');
+      }
+      const directoryPaths = snapshot.directoryPaths || {};
+      const rebuilt = snapshot.imageList.map((raw: any) => {
+        const image = reconstructImage(raw);
+        const directoryPath =
+          (typeof raw?.directoryId === 'string' && directoryPaths[raw.directoryId]) || '';
+        if (isVideoSnapshot(raw)) return image;
+        const mediaUrl = getImageMediaUrl(image, directoryPath);
+        return mediaUrl
+          ? { ...image, thumbnailUrl: mediaUrl, thumbnailStatus: 'ready' as const }
+          : image;
+      });
+
+      let albumItems: Array<{ imageId: string }> = [];
+      try {
+        if (typeof collectionModule.listAlbumItems === 'function') {
+          albumItems = await collectionModule.listAlbumItems(payload.collectionId);
+        }
+      } catch {
+        albumItems = [];
+      }
+      if (!Array.isArray(albumItems)) albumItems = [];
+
+      setPickerImages(rebuilt);
+      setPickerAlbumItems(albumItems);
+      setDialog('add-photos');
+    } catch (error) {
+      window.alert(
+        error instanceof Error ? error.message : 'Could not open the photo picker.',
+      );
+    } finally {
+      setAddPhotosBusy(false);
+    }
+  }, [addPhotosBusy, collectionModule, payload]);
+
+  const handleAddPhotos = useCallback(
+    async (imageIds: string[]) => {
+      if (!payload || payload.kind !== 'album') return;
+      const add = collectionModule?.addImagesToAlbum;
+      if (typeof add !== 'function') throw new Error('Album storage is unavailable.');
+      const byId = new Map(pickerImages.map((image) => [image.id, image]));
+      const refs = imageIds.map((id) => {
+        const image = byId.get(id);
+        return { id, name: image?.name, directoryId: image?.directoryId };
+      });
+      const added = await add(payload.collectionId, refs);
+      if (added === 0) throw new Error('Those photos are already in this album.');
+      setDialog(null);
+      window.electronAPI?.collectionWindowAction?.({ type: 'albumsChanged' });
+    },
+    [collectionModule, payload, pickerImages],
+  );
+
+  const handleRenameAlbum = useCallback(
+    async (name: string, description: string) => {
+      if (!payload || payload.kind !== 'album') return;
+      const update = collectionModule?.updateAlbum;
+      if (typeof update !== 'function') throw new Error('Album storage is unavailable.');
+      const updated = await update(payload.collectionId, {
+        name,
+        description: description.trim() ? description : null,
+      });
+      setAlbumRecord(updated ?? null);
+      setPayload((previous) =>
+        previous
+          ? {
+              ...previous,
+              name: updated?.name ?? name.trim(),
+              description: updated?.description ?? '',
+            }
+          : previous,
+      );
+      setDialog(null);
+      window.electronAPI?.collectionWindowAction?.({ type: 'albumsChanged' });
+    },
+    [collectionModule, payload],
+  );
+
+  const handleDeleteAlbum = useCallback(async () => {
+    if (!payload || payload.kind !== 'album' || deletingAlbum) return;
+    const remove = collectionModule?.deleteAlbum;
+    if (typeof remove !== 'function') {
+      window.alert('Album storage is unavailable.');
+      return;
+    }
+    setDeletingAlbum(true);
+    try {
+      await remove(payload.collectionId);
+      window.electronAPI?.collectionWindowAction?.({ type: 'albumsChanged' });
+      setDialog(null);
+      handleClose();
+    } catch (error) {
+      setDeletingAlbum(false);
+      window.alert(error instanceof Error ? error.message : 'Album could not be deleted.');
+    }
+  }, [collectionModule, deletingAlbum, handleClose, payload]);
 
   // ── Opening an image ─────────────────────────────────────────────────
   const openViewer = useCallback(
@@ -627,6 +940,19 @@ const CollectionWindow: React.FC = () => {
   const allSelectedFavorites =
     selectedList.length > 0 && selectedList.every((image) => image.isFavorite);
   const showStackDrilldown = Boolean(libraryStackContext) && stackImages.length >= 2;
+  const displayImages = displayStarredFirst
+    ? [...images].sort(
+        (a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)),
+      )
+    : images;
+
+  const AlbumLoraCaptionsModalComponent =
+    collectionModule?.AlbumLoraCaptionsModal ?? null;
+  const AlbumImagePickerModalComponent =
+    collectionModule?.AlbumImagePickerModal ?? null;
+  const AlbumFormModalComponent = collectionModule?.AlbumFormModal ?? null;
+  const AlbumModalComponent = collectionModule?.AlbumModal ?? null;
+  const AddToAlbumDialogComponent = collectionModule?.AddToAlbumDialog ?? null;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-gray-950 flex flex-col">
@@ -646,6 +972,67 @@ const CollectionWindow: React.FC = () => {
         </span>
       </div>
 
+      {/* Album controls — every action the Albums tab's detail header has. */}
+      {payload.kind === 'album' && (
+        <div
+          data-testid="album-window-controls"
+          className="flex items-center gap-2 px-3 py-2 shrink-0 bg-gray-900/40 border-b border-gray-800/60"
+        >
+          <div className="min-w-0 flex-1 flex items-baseline gap-2">
+            <h1
+              className="text-sm font-semibold text-gray-100 truncate shrink-0 max-w-[60%]"
+              title={activeAlbum?.name ?? payload.name}
+            >
+              {activeAlbum?.name ?? payload.name}
+            </h1>
+            {activeAlbum?.description && (
+              <span
+                className="text-xs text-gray-400 truncate min-w-0"
+                title={activeAlbum.description}
+              >
+                {activeAlbum.description}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDialog('lora-captions')}
+              disabled={!AlbumLoraCaptionsModalComponent}
+              className={ALBUM_HEADER_SECONDARY}
+              title="Generate LoRA training captions and export a dataset"
+            >
+              <FileText size={14} />
+              LoRA captions
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenAddPhotos()}
+              disabled={!AlbumImagePickerModalComponent || addPhotosBusy}
+              className={ALBUM_HEADER_PRIMARY}
+              title="Add photos to this album"
+            >
+              {addPhotosBusy ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <ImagePlus size={14} />
+              )}
+              Add photos
+            </button>
+            <button
+              type="button"
+              onClick={() => setDialog('rename')}
+              disabled={!AlbumFormModalComponent}
+              className="p-1.5 rounded-md text-gray-400 hover:text-gray-100 hover:bg-gray-700/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Edit album"
+              aria-label="Edit album"
+            >
+              <Pencil size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 min-h-0 flex flex-col">
         {images.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6">
@@ -657,7 +1044,7 @@ const CollectionWindow: React.FC = () => {
             <p className="text-sm text-gray-400">This {kindLabel.toLowerCase()} is empty</p>
             <p className="text-xs text-gray-500 max-w-sm">
               {payload.kind === 'album'
-                ? 'Add photos to this album in the main window and they will appear here.'
+                ? 'Use Add photos to add images to this album.'
                 : 'Photos matched to this Lens will appear here.'}
             </p>
           </div>
@@ -674,22 +1061,33 @@ const CollectionWindow: React.FC = () => {
         ) : (
           <div className="h-full min-h-0">
             <ImageGrid
-              images={images}
+              images={displayImages}
               onImageClick={handleGridImageClick}
               selectedImages={selectedImages}
               onToggleFavorite={handleToggleFavorite}
+              imageSizeOverride={collectionImageSize}
               scrollKeyOverride={`collection:${payload.kind}:${payload.collectionId}`}
+              disableFocus
             />
           </div>
         )}
       </div>
 
-      {/* Floating selection bar — this window has no footer. */}
+      {/* Footer mirrors the Albums/Lenses tab controls: zoom, file-name and
+          starred-first toggles, stacking, safe mode and resident model pill. */}
+      <Footer
+        viewMode="grid"
+        onViewModeChange={() => {}}
+        showStackingToggle={!libraryStackContext}
+        showViewModeToggle={false}
+      />
+
+      {/* Floating selection bar (sits above the footer). */}
       {selectedImages.size > 0 && (
         <div
           role="toolbar"
           aria-label="Selection actions"
-          className="absolute bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 pl-3 pr-1.5 py-1.5 rounded-full bg-gray-900/95 backdrop-blur-md border border-gray-700/60 shadow-xl shadow-black/40 select-none animate-in fade-in slide-in-from-bottom-2"
+          className="absolute bottom-16 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 pl-3 pr-1.5 py-1.5 rounded-full bg-gray-900/95 backdrop-blur-md border border-gray-700/60 shadow-xl shadow-black/40 select-none animate-in fade-in slide-in-from-bottom-2"
         >
           <span className="text-xs font-medium text-gray-300 whitespace-nowrap">
             {selectedImages.size} selected
@@ -719,6 +1117,24 @@ const CollectionWindow: React.FC = () => {
             <Star size={14} className={allSelectedFavorites ? 'fill-current' : ''} />
             {allSelectedFavorites ? 'Unfavorite' : 'Favorite'}
           </button>
+          {AddToAlbumDialogComponent && (
+            <button
+              type="button"
+              onClick={() => setIsAddToAlbumOpen(true)}
+              title="Add selected images to an album"
+              aria-label="Add to Album"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-gray-400 hover:text-blue-400 hover:bg-white/10 transition-colors"
+            >
+              <FolderPlus size={14} />
+              Add to Album
+            </button>
+          )}
+          {selectedList.length === 2 && (
+            <CompareButton
+              selectedImages={selectedList}
+              directories={collectionDirectories}
+            />
+          )}
           <button
             type="button"
             onClick={() => void handleRemoveSelectedFromCollection()}
@@ -743,6 +1159,104 @@ const CollectionWindow: React.FC = () => {
             {isDeleting ? 'Deleting…' : 'Delete'}
           </button>
         </div>
+      )}
+
+      {/* Album dialogs — the same module surfaces the Albums tab opens. */}
+      {dialog === 'lora-captions' &&
+        activeAlbum &&
+        AlbumLoraCaptionsModalComponent && (
+          <AlbumLoraCaptionsModalComponent
+            album={activeAlbum}
+            images={images}
+            adapter={loraCaptionsAdapter}
+            onClose={() => setDialog(null)}
+            onRequestThumbnail={handleRequestThumbnail}
+            thumbnailsDisabled={disableThumbnails}
+          />
+        )}
+
+      {dialog === 'add-photos' &&
+        activeAlbum &&
+        AlbumImagePickerModalComponent && (
+          <AlbumImagePickerModalComponent
+            album={activeAlbum}
+            albumItems={pickerAlbumItems}
+            images={pickerImages}
+            onClose={() => setDialog(null)}
+            onAdd={handleAddPhotos}
+            onRequestThumbnail={handleRequestThumbnail}
+            thumbnailsDisabled={disableThumbnails}
+            alwaysShowFilenames={alwaysShowFilenames}
+            libraryLoading={false}
+          />
+        )}
+
+      {dialog === 'rename' && activeAlbum && AlbumFormModalComponent && (
+        <AlbumFormModalComponent
+          mode="rename"
+          initialName={activeAlbum.name}
+          initialDescription={activeAlbum.description ?? ''}
+          onClose={() => setDialog(null)}
+          onSubmit={handleRenameAlbum}
+          onDelete={() => setDialog('delete')}
+        />
+      )}
+
+      {dialog === 'delete' && activeAlbum && AlbumModalComponent && (
+        <AlbumModalComponent
+          title={`Delete “${activeAlbum.name}”?`}
+          onClose={() => {
+            if (!deletingAlbum) setDialog(null);
+          }}
+          busy={deletingAlbum}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                disabled={deletingAlbum}
+                className={ALBUM_HEADER_SECONDARY}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteAlbum()}
+                disabled={deletingAlbum}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-red-600 text-white hover:bg-red-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {deletingAlbum && (
+                  <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                )}
+                Delete album
+              </button>
+            </>
+          }
+        >
+          <div className="px-5 py-4 text-xs text-gray-300 leading-relaxed space-y-2">
+            <p>
+              The album and its photo list are removed. The image files stay exactly where they
+              are on disk.
+            </p>
+            <p className="text-gray-500">
+              {images.length} {images.length === 1 ? 'photo is' : 'photos are'} in this album.
+            </p>
+          </div>
+        </AlbumModalComponent>
+      )}
+
+      {isAddToAlbumOpen && AddToAlbumDialogComponent && (
+        <AddToAlbumDialogComponent
+          images={selectedList.map((image) => ({
+            id: image.id,
+            name: image.name,
+            directoryId: image.directoryId,
+          }))}
+          onClose={() => setIsAddToAlbumOpen(false)}
+          onAdded={() => {
+            window.electronAPI?.collectionWindowAction?.({ type: 'albumsChanged' });
+          }}
+        />
       )}
 
       {/* Context menu for the stack drill-down (ImageGrid renders its own). */}

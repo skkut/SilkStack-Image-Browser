@@ -587,6 +587,7 @@ describe('SettingsModal AI Intelligence section (GPU preference)', () => {
 
     // The sidebar tab and the pane heading share the label.
     expect(screen.getAllByText('AI Intelligence').length).toBe(2);
+    expect(screen.getByText('Choose Auto Tag and Caption Model')).toBeDefined();
     const select = screen.getByTestId('ai-device-preference-select') as HTMLSelectElement;
     expect(select.options.length).toBe(4);
     expect(select.value).toBe('auto');

@@ -19,6 +19,8 @@ import {
   canOpenCollectionWindow,
   openCollectionInNewWindow,
 } from '../services/collectionWindowService';
+import { getImageAbsolutePath } from '../utils/pathUtils';
+import { useAlbumLoraCaptionsAdapter } from '../hooks/useAlbumLoraCaptionsAdapter';
 
 // Lazy-load the package's AlbumsView when AI features are available. The
 // compile-time ternary lets Vite/Rolldown tree-shake the import() entirely
@@ -139,6 +141,23 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
       void thumbnailManager.ensureThumbnail(current);
     }
   }, []);
+
+  // ── Albums LoRA captions adapter (vision model + dataset export) ────
+  // Shared with the popped-out Album window (hooks/useAlbumLoraCaptionsAdapter).
+  const resolveCaptionImagePath = useCallback(
+    (image: { id: string; name?: string }): string => {
+      const store = useImageStore.getState();
+      const concrete =
+        store.images.find((candidate) => candidate.id === image.id) ??
+        (image as unknown as IndexedImage);
+      const directoryPath =
+        store.directories.find((directory) => directory.id === concrete.directoryId)?.path ??
+        '';
+      return getImageAbsolutePath(concrete, directoryPath);
+    },
+    [],
+  );
+  const loraCaptionsAdapter = useAlbumLoraCaptionsAdapter(resolveCaptionImagePath);
 
   // The Add photos picker follows the library's connected-drive rule: a
   // detached folder contributes nothing. Existing album entries are kept but
@@ -308,7 +327,7 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
   // against the library, drop images from disconnected folders, and hand the
   // snapshot to the main process.
   const handleOpenInNewWindow = useCallback(
-    (info: { id: string; name: string; imageIds: string[] }) => {
+    (info: { id: string; name: string; description?: string; imageIds: string[] }) => {
       const store = useImageStore.getState();
       const byId = new Map(store.images.map((image) => [image.id, image]));
       const unavailable = new Set(
@@ -326,6 +345,7 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         kind: 'album',
         collectionId: info.id,
         name: info.name,
+        description: info.description,
         images: memberImages,
         directories: store.directories,
       }).then((opened) => {
@@ -385,6 +405,7 @@ const AlbumsViewWrapper: React.FC<AlbumsViewWrapperProps> = ({ onToast }) => {
         onOpenInNewWindow={
           canOpenCollectionWindow() ? handleOpenInNewWindow : undefined
         }
+        loraCaptions={loraCaptionsAdapter}
       />
 
       <ImageContextMenu

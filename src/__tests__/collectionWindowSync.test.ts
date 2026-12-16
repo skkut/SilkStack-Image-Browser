@@ -88,7 +88,9 @@ beforeEach(() => {
   getOpenCollectionWindows = vi.fn().mockResolvedValue([]);
 
   storageMocks.listAlbumItems.mockReset().mockResolvedValue([{ imageId: 'dir-1::a.png' }]);
-  storageMocks.getAlbum.mockReset().mockResolvedValue({ name: 'Favourites' });
+  storageMocks.getAlbum
+    .mockReset()
+    .mockResolvedValue({ name: 'Favourites', description: 'For training' });
   storageMocks.listLensItems.mockReset().mockResolvedValue([{ imageId: 'dir-1::a.png' }]);
   storageMocks.getLens.mockReset().mockResolvedValue({ name: 'Foxes' });
   storageMocks.subscribeAlbums.mockReset().mockImplementation((callback: () => void) => {
@@ -151,6 +153,7 @@ describe('keeping an open collection window current', () => {
       kind: 'album',
       collectionId: 'album-1',
       name: 'Favourites',
+      description: 'For training',
     });
     expect(payload.imageList.map((raw: any) => raw.id)).toEqual([
       'dir-1::b.png',

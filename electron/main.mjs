@@ -28,6 +28,7 @@ import { pruneCacheEntries } from "./cachePruner.mjs";
 import { destinationName } from "./moveDestination.mjs";
 import { dragFilePaths } from "./dragFiles.mjs";
 import { restoreTrashedFiles } from "./trashRestore.mjs";
+import { exportLoraDatasetToDirectory } from "./loraDatasetExport.mjs";
 import {
   classifyThumbnailSource,
   parseThumbnailKey,
@@ -301,6 +302,10 @@ const stackWindowGroupKeys = new Map();
 const collectionWindows = new Map();
 const lastCollectionData = new Map();
 const collectionWindowIdentities = new Map(); // windowId -> { kind, collectionId }
+// Child-window "Add photos" picker asks the main window for a slim library
+// snapshot through this request/response map (requestId -> { resolve, timer }).
+const pendingLibrarySnapshotRequests = new Map();
+let librarySnapshotRequestCounter = 0;
 // Popped-out image comparisons: windowId -> BrowserWindow. Several may be
 // open at once (different pairs), so this is a Map rather than a single
 // window. The payload is parked per window so one that reloads — or signals
@@ -2601,6 +2606,59 @@ function setupFileOperationHandlers() {
     }
   });
 
+  // A popped-out Album window's "Add photos" picker needs the loaded library
+  // list (it only holds the album's own snapshot). Ask the main window, which
+  // owns the library store, and await its slim snapshot reply.
+  ipcMain.handle("collection-window-library-snapshot", async (event) => {
+    const senderIsCollectionWindow = [...collectionWindows.values()].some(
+      (w) => !w.isDestroyed() && w.webContents.id === event.sender.id
+    );
+    if (!senderIsCollectionWindow) return null;
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+
+    const requestId = `library-snapshot-${Date.now()}-${++librarySnapshotRequestCounter}`;
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingLibrarySnapshotRequests.delete(requestId);
+        resolve(null);
+      }, 15000);
+      pendingLibrarySnapshotRequests.set(requestId, { resolve, timer });
+      try {
+        mainWindow.webContents.send("library-snapshot-request", requestId);
+      } catch (error) {
+        clearTimeout(timer);
+        pendingLibrarySnapshotRequests.delete(requestId);
+        console.error("Error sending library snapshot request:", error);
+        resolve(null);
+      }
+    });
+  });
+
+  ipcMain.on("library-snapshot-response", (event, data) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (event.sender.id !== mainWindow.webContents.id) return;
+    const requestId = typeof data?.requestId === "string" ? data.requestId : "";
+    const pending = pendingLibrarySnapshotRequests.get(requestId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingLibrarySnapshotRequests.delete(requestId);
+    const payload = data?.payload;
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !Array.isArray(payload.imageList) ||
+      !payload.directoryPaths ||
+      typeof payload.directoryPaths !== "object"
+    ) {
+      pending.resolve(null);
+      return;
+    }
+    pending.resolve({
+      imageList: payload.imageList,
+      directoryPaths: payload.directoryPaths,
+    });
+  });
+
   // --- Compare Window IPC ---
   // A pair of same-shaped images overlaid with a hover-driven split. The child
   // renderer has an empty image store, so the pair arrives as resolved media
@@ -3846,6 +3904,66 @@ function setupFileOperationHandlers() {
     } catch (error) {
       console.error("Error showing directory dialog:", error);
       return { success: false, error: error.message };
+    }
+  });
+
+  // Export an Albums LoRA dataset: user picks the destination folder via the
+  // native directory dialog (so the renderer cannot choose arbitrary paths),
+  // then each captioned image is copied with a same-stem .txt caption file.
+  ipcMain.handle("export-lora-dataset", async (event, payload = {}) => {
+    try {
+      const owner =
+        BrowserWindow.fromWebContents(event.sender) ?? mainWindow ?? undefined;
+      const dialogOptions = {
+        title: "Choose a folder for the LoRA dataset",
+        buttonLabel: "Export here",
+        properties: ["openDirectory", "createDirectory"],
+      };
+      const result = owner
+        ? await dialog.showOpenDialog(owner, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+      if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+        return { success: true, canceled: true };
+      }
+      const directory = result.filePaths[0];
+      const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+      const items = [];
+      const errors = [];
+      for (const item of rawItems.slice(0, 20000)) {
+        const sourcePath = typeof item?.sourcePath === "string" ? item.sourcePath : "";
+        const fileName =
+          typeof item?.fileName === "string" && item.fileName.trim()
+            ? item.fileName
+            : path.basename(sourcePath || "image");
+        if (!sourcePath) {
+          errors.push(`${fileName}: missing source path — skipped`);
+          continue;
+        }
+        if (!isAllowedOrInternal(sourcePath)) {
+          console.error(
+            "SECURITY VIOLATION: Attempted to export a file outside allowed directories.",
+          );
+          console.error("  [export-lora-dataset] Requested path:", sourcePath);
+          errors.push(`${fileName}: outside allowed library folders — skipped`);
+          continue;
+        }
+        items.push({
+          sourcePath,
+          fileName,
+          caption: typeof item?.caption === "string" ? item.caption : "",
+        });
+      }
+      const exportResult = await exportLoraDatasetToDirectory(directory, items);
+      return {
+        success: true,
+        canceled: false,
+        folder: directory,
+        exported: exportResult.exported,
+        errors: [...errors, ...exportResult.errors],
+      };
+    } catch (error) {
+      console.error("Error exporting LoRA dataset:", error);
+      return { success: false, canceled: false, error: error.message };
     }
   });
 

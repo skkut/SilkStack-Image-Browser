@@ -23,6 +23,7 @@ export interface OpenCollectionWindowInput {
   kind: CollectionKind;
   collectionId: string;
   name: string;
+  description?: string;
   images: IndexedImage[];
   directories: { id: string; path: string }[];
 }
@@ -47,6 +48,7 @@ export function buildCollectionWindowPayload(
   name: string,
   images: IndexedImage[],
   directories: { id: string; path: string }[],
+  description?: string,
 ): CollectionWindowPayload {
   const ordered = [...images].sort(
     (a, b) =>
@@ -57,6 +59,7 @@ export function buildCollectionWindowPayload(
     kind,
     collectionId,
     name,
+    ...(description !== undefined ? { description } : {}),
     imageList: serializeStackImages(ordered),
     directoryPaths: collectDirectoryPaths(ordered, directories),
   };
@@ -78,6 +81,7 @@ export async function openCollectionInNewWindow(
     input.name,
     input.images,
     input.directories,
+    input.description,
   );
 
   try {

@@ -1,6 +1,15 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
-const { deleteFileMock, removeAlbumMock, removeLensMock } = vi.hoisted(() => {
+const {
+  deleteFileMock,
+  removeAlbumMock,
+  removeLensMock,
+  getAlbumMock,
+  listAlbumItemsMock,
+  addImagesToAlbumMock,
+  updateAlbumMock,
+  deleteAlbumMock,
+} = vi.hoisted(() => {
   global.localStorage = {
     getItem: vi.fn().mockReturnValue(null),
     setItem: vi.fn(),
@@ -13,6 +22,11 @@ const { deleteFileMock, removeAlbumMock, removeLensMock } = vi.hoisted(() => {
     deleteFileMock: vi.fn(),
     removeAlbumMock: vi.fn().mockResolvedValue(undefined),
     removeLensMock: vi.fn().mockResolvedValue({ removed: 1, count: 0 }),
+    getAlbumMock: vi.fn(),
+    listAlbumItemsMock: vi.fn(),
+    addImagesToAlbumMock: vi.fn(),
+    updateAlbumMock: vi.fn(),
+    deleteAlbumMock: vi.fn(),
   };
 });
 
@@ -20,10 +34,98 @@ vi.mock('../services/fileOperations', () => ({
   FileOperations: { deleteFile: deleteFileMock },
 }));
 
-vi.mock('@ai-images-browser/ai-intelligence', () => ({
-  removeImagesFromAlbum: removeAlbumMock,
-  removeImagesFromLens: removeLensMock,
-}));
+vi.mock('@ai-images-browser/ai-intelligence', async () => {
+  const React = await import('react');
+  return {
+    removeImagesFromAlbum: removeAlbumMock,
+    removeImagesFromLens: removeLensMock,
+    getAlbum: getAlbumMock,
+    listAlbumItems: listAlbumItemsMock,
+    addImagesToAlbum: addImagesToAlbumMock,
+    updateAlbum: updateAlbumMock,
+    deleteAlbum: deleteAlbumMock,
+    TAG_MODEL_OPTIONS: [
+      {
+        modelId: 'gemma-4-E2B-it-vision-q4f16_1-MLC',
+        label: 'Gemma 4 E2B',
+        vram: '~3.7 GB',
+        tier: 'high',
+        description: 'vision',
+        capabilities: ['vision'],
+      },
+    ],
+    AlbumLoraCaptionsModal: (props: any) =>
+      React.createElement(
+        'div',
+        {
+          'data-testid': 'lora-modal',
+          'data-album': props.album?.name,
+          'data-count': props.images?.length,
+        },
+        'LoRA captions stub',
+      ),
+    AlbumImagePickerModal: (props: any) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'picker-modal', 'data-count': props.images?.length },
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'picker-add',
+            onClick: () => {
+              void props.onAdd(['dir-1::img-3.png']).catch(() => {});
+            },
+          },
+          'Add selected',
+        ),
+      ),
+    AlbumFormModal: (props: any) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'album-form-modal' },
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'rename-submit',
+            onClick: () => {
+              void props.onSubmit('Renamed', 'New description');
+            },
+          },
+          'Save changes',
+        ),
+        props.onDelete
+          ? React.createElement(
+              'button',
+              {
+                type: 'button',
+                'data-testid': 'album-form-delete',
+                onClick: () => props.onDelete(),
+              },
+              'Delete album…',
+            )
+          : null,
+      ),
+    AlbumModal: (props: any) =>
+      React.createElement(
+        'div',
+        {
+          'data-testid': 'album-delete-modal',
+          role: 'dialog',
+          'aria-label': props.title,
+        },
+        props.children,
+        props.footer,
+      ),
+    AddToAlbumDialog: (props: any) =>
+      React.createElement('div', {
+        'data-testid': 'add-to-album-modal',
+        'data-count': props.images?.length,
+      }),
+    canCompareImages: () => false,
+  };
+});
 
 // The real grid needs a sized layout; this mock keeps the window's own wiring
 // (favourite forwarding, viewer, selection bar, deletes) under test.
@@ -67,7 +169,7 @@ vi.mock('../components/SimilarityStackExpandedViewWrapper', () => ({
 }));
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CollectionWindow from '../components/CollectionWindow';
 import { useImageStore } from '../store/useImageStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -89,6 +191,7 @@ const PAYLOAD: CollectionWindowPayload = {
   kind: 'album',
   collectionId: 'album-1',
   name: 'Favourites',
+  description: 'For training',
   imageList: [payloadImage(1), payloadImage(2)] as any,
   directoryPaths: { 'dir-1': 'C:\\Images' },
 };
@@ -103,6 +206,25 @@ beforeEach(() => {
   deleteFileMock.mockResolvedValue({ success: true });
   removeAlbumMock.mockClear();
   removeLensMock.mockClear();
+  getAlbumMock.mockReset().mockResolvedValue({
+    id: 'album-1',
+    name: 'Favourites',
+    description: 'For training',
+    imageCount: 2,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  listAlbumItemsMock.mockReset().mockResolvedValue([{ imageId: 'dir-1::img-1.png' }]);
+  addImagesToAlbumMock.mockReset().mockResolvedValue(1);
+  updateAlbumMock.mockReset().mockImplementation(async (id: string, patch: any) => ({
+    id,
+    name: patch.name ?? 'Favourites',
+    description: patch.description ?? undefined,
+    imageCount: 2,
+    createdAt: 1,
+    updatedAt: 2,
+  }));
+  deleteAlbumMock.mockReset().mockResolvedValue(undefined);
   alertMock.mockReset();
   (window as any).alert = alertMock;
   useSettingsStore.setState({ confirmOnDelete: false } as any);
@@ -127,6 +249,13 @@ beforeEach(() => {
     getThumbnail: vi.fn().mockResolvedValue({ success: false }),
     getTheme: vi.fn().mockResolvedValue({ shouldUseDarkColors: true }),
     onThemeUpdated: vi.fn(() => () => {}),
+    requestLibrarySnapshot: vi.fn().mockResolvedValue({
+      imageList: [payloadImage(1), payloadImage(2), payloadImage(3)],
+      directoryPaths: { 'dir-1': 'C:\\Images' },
+    }),
+    exportLoraDataset: vi.fn().mockResolvedValue({ success: true, canceled: true }),
+    openDirectory: vi.fn().mockResolvedValue({ success: true }),
+    saveSettings: vi.fn().mockResolvedValue(undefined),
   };
   (window as any).electronAPI = api;
   (URL as any).createObjectURL = vi.fn(() => 'blob:thumb');
@@ -144,6 +273,12 @@ const mountWithPayload = async (payload: CollectionWindowPayload = PAYLOAD) => {
     deliver?.(payload);
   });
   await screen.findByTestId('grid');
+};
+
+const waitForButton = async (name: string | RegExp): Promise<HTMLButtonElement> => {
+  const button = await screen.findByRole('button', { name });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  return button as HTMLButtonElement;
 };
 
 describe('the popped-out collection window', () => {
@@ -284,5 +419,113 @@ describe('the popped-out collection window', () => {
       expect(useImageStore.getState().libraryStackContext).toBeNull(),
     );
     expect(await screen.findByTestId('grid')).toBeTruthy();
+  });
+
+  describe('album controls', () => {
+    it('shows the album name, description and header actions only for albums', async () => {
+      await mountWithPayload();
+
+      const controls = screen.getByTestId('album-window-controls');
+      expect(controls).toBeTruthy();
+      expect(within(controls).getByRole('heading', { name: 'Favourites' })).toBeTruthy();
+      expect(within(controls).getByText('For training')).toBeTruthy();
+      expect(await screen.findByRole('button', { name: /LoRA captions/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add photos' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit album' })).toBeTruthy();
+      // Delete lives inside the Edit album dialog, not in the header.
+      expect(screen.queryByRole('button', { name: 'Delete album' })).toBeNull();
+    });
+
+    it('does not show album controls in a popped-out Lens window', async () => {
+      await mountWithPayload({
+        ...PAYLOAD,
+        kind: 'lens',
+        collectionId: 'lens-1',
+        name: 'Foxes',
+      });
+
+      expect(screen.queryByTestId('album-window-controls')).toBeNull();
+      expect(screen.queryByRole('button', { name: /LoRA captions/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Edit album' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete album' })).toBeNull();
+    });
+
+    it('opens the LoRA captions modal with the album and its images', async () => {
+      await mountWithPayload();
+
+      fireEvent.click(await waitForButton(/LoRA captions/));
+
+      const modal = await screen.findByTestId('lora-modal');
+      expect(modal.getAttribute('data-album')).toBe('Favourites');
+      expect(modal.getAttribute('data-count')).toBe('2');
+    });
+
+    it('renames the album through shared storage and updates the title', async () => {
+      await mountWithPayload();
+
+      fireEvent.click(await waitForButton('Edit album'));
+      fireEvent.click(await screen.findByTestId('rename-submit'));
+
+      await waitFor(() =>
+        expect(updateAlbumMock).toHaveBeenCalledWith('album-1', {
+          name: 'Renamed',
+          description: 'New description',
+        }),
+      );
+      await waitFor(() => expect(screen.getByText('Album: Renamed')).toBeTruthy());
+      expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'albumsChanged' });
+    });
+
+    it('offers album deletion inside the Edit album dialog and confirms it', async () => {
+      await mountWithPayload();
+
+      fireEvent.click(await waitForButton('Edit album'));
+      const editModal = await screen.findByTestId('album-form-modal');
+      fireEvent.click(within(editModal).getByTestId('album-form-delete'));
+
+      const modal = await screen.findByTestId('album-delete-modal');
+      fireEvent.click(within(modal).getByRole('button', { name: 'Delete album' }));
+
+      await waitFor(() => expect(deleteAlbumMock).toHaveBeenCalledWith('album-1'));
+      expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'albumsChanged' });
+      expect(api.collectionWindowClose).toHaveBeenCalled();
+    });
+
+    it('adds photos from a main-window snapshot through the picker', async () => {
+      await mountWithPayload();
+
+      fireEvent.click(await waitForButton('Add photos'));
+
+      await waitFor(() => expect(api.requestLibrarySnapshot).toHaveBeenCalledTimes(1));
+      const picker = await screen.findByTestId('picker-modal');
+      expect(picker.getAttribute('data-count')).toBe('3');
+      expect(listAlbumItemsMock).toHaveBeenCalledWith('album-1');
+
+      fireEvent.click(within(picker).getByTestId('picker-add'));
+
+      await waitFor(() =>
+        expect(addImagesToAlbumMock).toHaveBeenCalledWith('album-1', [
+          { id: 'dir-1::img-3.png', name: 'img-3.png', directoryId: 'dir-1' },
+        ]),
+      );
+      expect(api.collectionWindowAction).toHaveBeenCalledWith({ type: 'albumsChanged' });
+      await waitFor(() => expect(screen.queryByTestId('picker-modal')).toBeNull());
+    });
+
+    it('offers Add to Album for a selection through the shared dialog', async () => {
+      await mountWithPayload();
+      act(() => {
+        useImageStore.setState({
+          selectedImages: new Set(['dir-1::img-1.png', 'dir-1::img-2.png']),
+        });
+      });
+
+      const addButton = await screen.findByRole('button', { name: 'Add to Album' });
+      fireEvent.click(addButton);
+
+      const dialog = await screen.findByTestId('add-to-album-modal');
+      expect(dialog.getAttribute('data-count')).toBe('2');
+    });
   });
 });

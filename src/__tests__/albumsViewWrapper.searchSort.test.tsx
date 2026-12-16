@@ -21,11 +21,57 @@ const captured = vi.hoisted(() => ({
   props: null as Record<string, unknown> | null,
 }));
 
+const captionMocks = vi.hoisted(() => ({
+  ensureAlbumCaptionModel: vi.fn(),
+  generateAlbumCaptionFromFile: vi.fn(),
+  releaseAlbumCaptionModel: vi.fn(),
+  getAlbumCaptionModelState: vi.fn(() => ({
+    modelId: null,
+    status: 'idle',
+    progress: 0,
+    text: '',
+    error: null,
+  })),
+  useAlbumCaptionModelState: vi.fn(() => ({
+    modelId: null,
+    status: 'idle',
+    progress: 0,
+    text: '',
+    error: null,
+  })),
+}));
+
 vi.mock('@ai-images-browser/ai-intelligence', () => ({
   AlbumsView: (props: Record<string, unknown>) => {
     captured.props = props;
     return null;
   },
+  TAG_MODEL_OPTIONS: [
+    {
+      modelId: 'Qwen3-1.7B-q4f16_1-MLC',
+      label: 'Qwen3 1.7B',
+      vram: '~1.2 GB',
+      tier: 'low',
+      description: 'text-only',
+      capabilities: [],
+    },
+    {
+      modelId: 'gemma-4-E2B-it-vision-q4f16_1-MLC',
+      label: 'Gemma 4 E2B',
+      vram: '~3.7 GB',
+      tier: 'high',
+      description: 'vision',
+      capabilities: ['vision'],
+    },
+  ],
+}));
+
+vi.mock('../services/albumCaptionService', () => ({
+  ensureAlbumCaptionModel: captionMocks.ensureAlbumCaptionModel,
+  generateAlbumCaptionFromFile: captionMocks.generateAlbumCaptionFromFile,
+  releaseAlbumCaptionModel: captionMocks.releaseAlbumCaptionModel,
+  getAlbumCaptionModelState: captionMocks.getAlbumCaptionModelState,
+  useAlbumCaptionModelState: captionMocks.useAlbumCaptionModelState,
 }));
 
 import React from 'react';
@@ -52,7 +98,10 @@ const catImage = {
   id: 'img-cat',
   name: 'cat.png',
   tags: ['cat'],
+  handle: { _filePath: 'C:\\Images\\cat.png' },
 } as unknown as IndexedImage;
+const VISION_MODEL_ID = 'gemma-4-E2B-it-vision-q4f16_1-MLC';
+const TEXT_MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 describe('AlbumsViewWrapper search/sort wiring', () => {
   afterEach(() => {
@@ -317,3 +366,108 @@ describe('AlbumsViewWrapper search/sort wiring', () => {
     });
   });
 });
+
+describe('AlbumsViewWrapper LoRA captions adapter', () => {
+  beforeEach(() => {
+    captured.props = null;
+    grantLicense();
+    useSettingsStore.setState({ aiTagModel: VISION_MODEL_ID });
+    useImageStore.setState({
+      images: [catImage],
+      directories: [],
+      searchQuery: '',
+      sortOrder: 'asc',
+      randomSeed: 42,
+      baseModelTableVersion: 0,
+      isLoading: false,
+      indexingState: 'idle',
+    });
+    captionMocks.ensureAlbumCaptionModel.mockReset().mockResolvedValue(undefined);
+    captionMocks.generateAlbumCaptionFromFile.mockReset().mockResolvedValue('a cat on a sofa');
+    captionMocks.releaseAlbumCaptionModel.mockReset();
+  });
+
+  afterEach(() => {
+    delete (window as any).electronAPI;
+  });
+
+  async function renderWrapper() {
+    render(<AlbumsViewWrapper />);
+    await waitFor(() => expect(captured.props).not.toBeNull());
+    // Wait for the async Auto-Tag catalog to settle.
+    await waitFor(() =>
+      expect((captured.props!.loraCaptions as any).model.available).toBe(true),
+    );
+    return captured.props!.loraCaptions as any;
+  }
+
+  it('reports the selected vision model as available with its label', async () => {
+    const adapter = await renderWrapper();
+    expect(adapter.model).toMatchObject({
+      available: true,
+      modelId: VISION_MODEL_ID,
+      label: 'Gemma 4 E2B',
+    });
+    adapter.loadModel();
+    await waitFor(() => expect(captionMocks.ensureAlbumCaptionModel).toHaveBeenCalledWith(VISION_MODEL_ID));
+  });
+
+  it('disables captioning when the selected Auto-Tag model has no vision capability', async () => {
+    useSettingsStore.setState({ aiTagModel: TEXT_MODEL_ID });
+    render(<AlbumsViewWrapper />);
+    await waitFor(() => expect(captured.props).not.toBeNull());
+    await waitFor(() => {
+      const adapter = captured.props!.loraCaptions as any;
+      expect(adapter.model.available).toBe(false);
+    });
+    const adapter = captured.props!.loraCaptions as any;
+    expect(adapter.model.reason).toMatch(/no vision capability/);
+    await expect(adapter.loadModel()).rejects.toThrow(/no vision capability/);
+    await expect(adapter.generateCaption(catImage)).rejects.toThrow(/no vision capability/);
+    expect(captionMocks.ensureAlbumCaptionModel).not.toHaveBeenCalled();
+  });
+
+  it('generates captions through the service with the resolved image path', async () => {
+    const adapter = await renderWrapper();
+    const caption = await adapter.generateCaption(catImage);
+    expect(caption).toBe('a cat on a sofa');
+    expect(captionMocks.generateAlbumCaptionFromFile).toHaveBeenCalledWith(
+      'C:\\Images\\cat.png',
+      VISION_MODEL_ID,
+      undefined,
+    );
+  });
+
+  it('exports captioned entries through the Electron IPC with the trigger-word prefix', async () => {
+    const exportLoraDataset = vi.fn().mockResolvedValue({
+      success: true,
+      canceled: false,
+      folder: 'D:\\out',
+      exported: 1,
+      errors: [],
+    });
+    const openDirectory = vi.fn().mockResolvedValue({ success: true });
+    (window as any).electronAPI = { exportLoraDataset, openDirectory };
+    const adapter = await renderWrapper();
+
+    const result = await adapter.exportDataset(
+      'Training set',
+      [{ image: catImage, caption: 'a cat on a sofa' }],
+      { triggerWord: 'tok_style' },
+    );
+
+    expect(exportLoraDataset).toHaveBeenCalledWith({
+      items: [
+        {
+          sourcePath: 'C:\\Images\\cat.png',
+          fileName: 'cat.png',
+          caption: 'tok_style, a cat on a sofa',
+        },
+      ],
+    });
+    expect(result).toMatchObject({ success: true, folder: 'D:\\out', exported: 1 });
+    adapter.openFolder('D:\\out');
+    expect(openDirectory).toHaveBeenCalledWith('D:\\out');
+  });
+});
+
