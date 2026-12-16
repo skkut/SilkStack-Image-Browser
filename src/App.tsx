@@ -41,6 +41,7 @@ import TopMenuBar from './components/TopMenuBar';
 import ImageTable from './components/ImageTable';
 import SimilarityStackExpandedView from './components/SimilarityStackExpandedViewWrapper';
 
+import { isTextEntryTarget } from './utils/keyboardTarget';
 import { normalizePath } from './utils/pathUtils';
 import { clearStackingState } from './utils/stackingReset';
 import { collectGroupMembers } from './utils/stackGroupKey';
@@ -476,6 +477,8 @@ export default function App() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (!aiFeaturesEnabled) return;
+      // Ctrl+Y is redo inside text fields — never open dev tools over it.
+      if (isTextEntryTarget(e.target)) return;
       if (e.ctrlKey && !e.shiftKey && e.key === 'y') {
         e.preventDefault();
         if (window.electronAPI) {
@@ -525,9 +528,8 @@ export default function App() {
 
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      // Don't intercept if a modal, input, or textarea is focused
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.contentEditable === 'true') return;
+      // Don't intercept if a text field is focused
+      if (isTextEntryTarget(e.target)) return;
 
       const { libraryStackContext, setStackingEnabled, setLibraryStackContext } = useImageStore.getState();
       if (libraryStackContext) {
@@ -545,9 +547,8 @@ export default function App() {
     const handler = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
 
-      // Don't intercept when the user is typing in an input
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.contentEditable === 'true') return;
+      // Don't intercept when the user is typing in a text field
+      if (isTextEntryTarget(e.target)) return;
 
       // Don't intercept when a modal is open
       if (document.querySelector('[role="dialog"]')) return;

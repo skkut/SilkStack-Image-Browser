@@ -13,6 +13,7 @@ import { useAiFeaturesEnabled } from '../services/aiFeatureAccess';
 import { FileOperations } from '../services/fileOperations';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
+import { isTextEntryTarget } from '../utils/keyboardTarget';
 
 /**
  * StackWindow — a similarity stack popped out into its own Electron window
@@ -101,28 +102,6 @@ const toArrayBuffer = (data: ArrayBuffer | ArrayBufferView): ArrayBuffer => {
   const copy = new Uint8Array(view.byteLength);
   copy.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
   return copy.buffer;
-};
-
-/**
- * Input types that own Escape while they have focus.
- *
- * `<input type="checkbox">` is an `<input>` too, but Escape means nothing to a
- * checkbox — and clicking one is what a user does in this window's header
- * before ever reaching for the keyboard — so treating every INPUT as "the user
- * is typing" would disable the shortcut for exactly those users.
- */
-const TEXT_ENTRY_INPUT_TYPES = new Set([
-  'text', 'search', 'email', 'url', 'password', 'tel', 'number',
-]);
-
-const isTextEntryTarget = (target: EventTarget | null): boolean => {
-  const element = target as HTMLElement | null;
-  if (!element || !element.tagName) return false;
-  if (element.isContentEditable) return true;
-  if (element.tagName === 'TEXTAREA') return true;
-  if (element.tagName !== 'INPUT') return false;
-  const type = (element as HTMLInputElement).type || 'text';
-  return TEXT_ENTRY_INPUT_TYPES.has(type.toLowerCase());
 };
 
 const StackWindow: React.FC = () => {

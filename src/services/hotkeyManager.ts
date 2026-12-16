@@ -1,6 +1,7 @@
 import hotkeys, { KeyHandler } from 'hotkeys-js';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { hotkeyConfig, HotkeyDefinition } from './hotkeyConfig';
+import { isFormInputTarget } from '../utils/keyboardTarget';
 
 interface RegisteredAction {
   id: string;
@@ -8,15 +9,15 @@ interface RegisteredAction {
   callback: KeyHandler;
 }
 
-// Configure hotkeys-js to work with numpad and allow shortcuts in input fields when needed
-// This fixes Issue #48 (numpad keys not working on Linux)
+// Let hotkeys-js skip every binding while a text field (or select) owns the
+// keyboard. Returning true unconditionally used to dispatch global actions
+// from inside inputs — Delete ran deleteSelected and called preventDefault, so
+// a character could not be erased in any text field in the app. hotkeys-js
+// checks this before dispatch, meaning the callback never runs and the
+// field's default editing behaviour is left intact. Numpad keys are unaffected
+// (the filter never looks at which physical key was pressed — see Issue #48).
 hotkeys.filter = function(event) {
-  const target = (event.target || event.srcElement) as HTMLElement;
-  const tagName = target.tagName;
-
-  // Allow hotkeys in most contexts, including when inputs are focused
-  // We'll handle input-specific blocking at the action level
-  return true;
+  return !isFormInputTarget(event.target || (event.srcElement as EventTarget | null));
 };
 
 /**
@@ -90,17 +91,14 @@ const bindAllActions = () => {
         return;
       }
 
-      // Don't block keys in text inputs for typing operations
-      const target = event.target as HTMLElement;
-      const isTypingContext = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
-
-      // For navigation/action keys, prevent default even in inputs
-      const isActionKey = ['delete', 'enter', 'escape', 'f1'].some(k => key.includes(k));
-
-      if (isActionKey || !isTypingContext) {
-        event.preventDefault();
+      // A focused text field owns its keystrokes. The filter above already
+      // keeps these events from reaching us; this guard is the second line so
+      // a future filter change cannot silently steal typing keys again.
+      if (isFormInputTarget(event.target || (event.srcElement as EventTarget | null))) {
+        return;
       }
 
+      event.preventDefault();
       action.callback(event, handler);
     });
   });

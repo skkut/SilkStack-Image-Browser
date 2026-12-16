@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
+import { isTextEntryTarget } from '../utils/keyboardTarget';
 
 interface SearchBarProps {
   value: string;
@@ -22,13 +23,18 @@ const SearchBar: React.FC<SearchBarProps> = ({
 }) => {
   // Clear handler
   const handleClear = () => onChange('');
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Handle Escape key
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClear();
-      }
+      if (e.key !== 'Escape') return;
+      // The search box itself clears on Escape, and Escape on the grid clears
+      // the query as before — but while another text field has focus (tag box,
+      // rename, dialog input) Escape belongs to that field.
+      const target = e.target as HTMLElement | null;
+      if (isTextEntryTarget(target) && target !== inputRef.current) return;
+      handleClear();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -39,6 +45,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
   return (
     <div className="relative w-full max-w-[16rem] min-w-[100px] group">
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}

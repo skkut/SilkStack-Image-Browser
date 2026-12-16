@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isTextEntryTarget } from '../utils/keyboardTarget';
 import {
   SemanticSearchCoordinator,
   type SemanticIndexProgress,
@@ -984,6 +985,7 @@ export default function DevVectorSimilarityTester() {
   // Ctrl+Y closes this window
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (isTextEntryTarget(e.target)) return; // Ctrl+Y is redo while typing
       if (e.ctrlKey && !e.shiftKey && e.key === 'y') {
         e.preventDefault();
         window.close();

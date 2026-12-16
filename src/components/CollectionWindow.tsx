@@ -38,6 +38,7 @@ import { useAlbumLoraCaptionsAdapter } from '../hooks/useAlbumLoraCaptionsAdapte
 import { useAiModelFeaturesEnabled } from '../services/aiFeatureAccess';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
+import { isTextEntryTarget } from '../utils/keyboardTarget';
 
 /**
  * CollectionWindow — an Album or a Lens popped out into its own Electron
@@ -76,20 +77,6 @@ const isVideoSnapshot = (raw: any): boolean => {
   if (typeof raw?.fileType === 'string' && raw.fileType.startsWith('video/')) return true;
   const name = typeof raw?.name === 'string' ? raw.name.toLowerCase() : '';
   return VIDEO_EXTENSIONS.some((extension) => name.endsWith(extension));
-};
-
-const TEXT_ENTRY_INPUT_TYPES = new Set([
-  'text', 'search', 'email', 'url', 'password', 'tel', 'number',
-]);
-
-const isTextEntryTarget = (target: EventTarget | null): boolean => {
-  const element = target as HTMLElement | null;
-  if (!element || !element.tagName) return false;
-  if (element.isContentEditable) return true;
-  if (element.tagName === 'TEXTAREA') return true;
-  if (element.tagName !== 'INPUT') return false;
-  const type = (element as HTMLInputElement).type || 'text';
-  return TEXT_ENTRY_INPUT_TYPES.has(type.toLowerCase());
 };
 
 const toArrayBuffer = (data: ArrayBuffer | ArrayBufferView): ArrayBuffer => {

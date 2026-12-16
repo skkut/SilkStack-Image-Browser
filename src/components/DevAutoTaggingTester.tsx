@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { isTextEntryTarget } from '../utils/keyboardTarget';
 import {
   createLLMTagGenerator,
   TAG_GENERATION_MODEL_ID,
@@ -253,6 +254,7 @@ export default function DevAutoTaggingTester() {
   // Ctrl+Y closes this window
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (isTextEntryTarget(e.target)) return; // Ctrl+Y is redo while typing
       if (e.ctrlKey && !e.shiftKey && e.key === 'y') {
         e.preventDefault();
         window.close();

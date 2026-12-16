@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { type IndexedImage } from "../types";
 import ImageModal from "./ImageModal";
 import { useBaseModelTable } from "../hooks/useBaseModelResolution";
+import { isTextEntryTarget } from "../utils/keyboardTarget";
 
 /**
  * ImageModalWindow - A wrapper component that renders ImageModal inside a child Electron window.
@@ -74,7 +75,7 @@ const ImageModalWindow: React.FC = () => {
     const handler = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
-      if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable) return;
+      if (isTextEntryTarget(target)) return;
       event.preventDefault();
       window.electronAPI?.requestUndo?.();
     };

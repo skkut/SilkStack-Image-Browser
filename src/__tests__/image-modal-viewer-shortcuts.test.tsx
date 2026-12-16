@@ -348,4 +348,61 @@ describe("ImageModal viewer shortcuts", () => {
 
     expect(toggleFullscreen).not.toHaveBeenCalled();
   });
+
+  it("does not toggle fullscreen on Alt+Enter while typing in the tag field", async () => {
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    const tagInput = screen.getByPlaceholderText("Add tag...");
+    await press("Enter", { altKey: true }, tagInput);
+
+    expect(toggleFullscreen).not.toHaveBeenCalled();
+  });
+
+  it("leaves Delete to the tag field instead of deleting the image", async () => {
+    vi.mocked(FileOperations.deleteFile).mockClear();
+    render(<ImageModal image={makeImage()} onClose={() => {}} />);
+
+    const tagInput = screen.getByPlaceholderText("Add tag...");
+    fireEvent.change(tagInput, { target: { value: "cat" } });
+
+    // fireEvent returns false when a handler called preventDefault; Delete in
+    // a text field must remain uncancelled so the caret erases a character.
+    const notCancelled = fireEvent.keyDown(tagInput, { key: "Delete" });
+
+    expect(notCancelled).toBe(true);
+    expect(vi.mocked(FileOperations.deleteFile)).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate the image on arrows while typing in the tag field", async () => {
+    const onNavigateNext = vi.fn();
+    const onNavigatePrevious = vi.fn();
+    render(
+      <ImageModal
+        image={makeImage()}
+        onClose={() => {}}
+        onNavigateNext={onNavigateNext}
+        onNavigatePrevious={onNavigatePrevious}
+      />,
+    );
+
+    const tagInput = screen.getByPlaceholderText("Add tag...");
+    await press("ArrowLeft", {}, tagInput);
+    await press("ArrowRight", {}, tagInput);
+
+    expect(onNavigatePrevious).not.toHaveBeenCalled();
+    expect(onNavigateNext).not.toHaveBeenCalled();
+  });
+
+  it("does not close the viewer on Escape while typing in the tag field", async () => {
+    const onClose = vi.fn();
+    render(<ImageModal image={makeImage()} onClose={onClose} />);
+
+    const tagInput = screen.getByPlaceholderText("Add tag...");
+    fireEvent.change(tagInput, { target: { value: "cat" } });
+    await press("Escape", {}, tagInput);
+
+    expect(onClose).not.toHaveBeenCalled();
+    // The tag box's own Escape handler still ran.
+    expect((tagInput as HTMLInputElement).value).toBe("");
+  });
 });

@@ -3254,10 +3254,12 @@ const ImageModal: React.FC<ImageModalProps> = ({
           : false;
       if (inSearchBar) return;
 
-      // A text field owns its keystrokes: "s" belongs in the tag box and Enter
-      // submits it. Buttons are deliberately *not* excluded — a focused
-      // viewer button used to swallow the fullscreen shortcut, and Enter is
-      // the viewer's key; preventDefault in the Enter branch below stops the
+      // A form control owns its keystrokes: "s" belongs in the tag box, Delete
+      // must erase a character instead of the image, the arrows must move the
+      // caret (or adjust a slider), and Enter must submit rather than toggle
+      // fullscreen. Buttons are deliberately *not* excluded — a focused viewer
+      // button used to swallow the fullscreen shortcut, and Enter is the
+      // viewer's key; preventDefault in the Enter branch below stops the
       // focused button's own activation, and Space still presses it.
       const targetTag = evTarget?.tagName;
       const isTypingTarget =
@@ -3265,6 +3267,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         targetTag === "TEXTAREA" ||
         !!evTarget?.isContentEditable;
       const isFormControl = isTypingTarget || targetTag === "SELECT";
+      if (isFormControl) return;
 
       // Alt+Enter = Toggle fullscreen (works in both grid and modal)
       if (event.key === "Enter" && event.altKey) {
@@ -3284,8 +3287,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.ctrlKey &&
         !event.metaKey &&
         !event.shiftKey &&
-        !event.repeat &&
-        !isFormControl
+        !event.repeat
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3302,8 +3304,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.metaKey &&
         !event.altKey &&
         !event.repeat &&
-        event.key.toLowerCase() === "s" &&
-        !isFormControl
+        event.key.toLowerCase() === "s"
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3320,8 +3321,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.metaKey &&
         !event.altKey &&
         !event.repeat &&
-        event.key.toLowerCase() === "c" &&
-        !isFormControl
+        event.key.toLowerCase() === "c"
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -3337,8 +3337,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
         !event.metaKey &&
         !event.altKey &&
         !event.repeat &&
-        event.key.toLowerCase() === "a" &&
-        !isFormControl
+        event.key.toLowerCase() === "a"
       ) {
         event.preventDefault();
         event.stopPropagation();

@@ -153,3 +153,112 @@ describe('plain (non-modifier) hotkeys bind once', () => {
     expect(focusSearch).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Regression guard for global shortcuts stealing text-editing keys.
+ *
+ * The old filter returned true for every event, so a focused text field did
+ * not shield its keys: Delete reached deleteSelected (which called
+ * preventDefault), Ctrl+A selected the whole library instead of the field's
+ * text, and typing `/` jumped focus to the search bar.
+ */
+describe('text fields own their keystrokes', () => {
+  const pressOn = (target: EventTarget, init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  const makeTextTargets = (): HTMLElement[] => {
+    const input = document.createElement('input');
+    input.type = 'text';
+    const textarea = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    // jsdom does not derive isContentEditable from the attribute.
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    document.body.append(input, textarea, editable);
+    return [input, textarea, editable];
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    useSettingsStore.setState({ keymap: getDefaultKeymap() });
+  });
+
+  afterEach(() => {
+    hotkeyManager.clearActions();
+  });
+
+  it('leaves Delete to the text field (no action, no preventDefault)', () => {
+    const deleteSelected = vi.fn();
+    hotkeyManager.registerAction('deleteSelected', deleteSelected);
+    hotkeyManager.bindAllActions();
+
+    for (const target of makeTextTargets()) {
+      const event = pressOn(target, {
+        key: 'Delete',
+        code: 'Delete',
+        keyCode: 46,
+        which: 46,
+      });
+      expect(deleteSelected).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    }
+  });
+
+  it('leaves a bare "/" to the text field instead of focusing search', () => {
+    const quickSearch = vi.fn();
+    hotkeyManager.registerAction('quickSearch', quickSearch);
+    hotkeyManager.bindAllActions();
+
+    const [input] = makeTextTargets();
+    const event = pressOn(input, {
+      key: '/',
+      code: 'Slash',
+      keyCode: 191,
+      which: 191,
+    });
+
+    expect(quickSearch).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('leaves Ctrl+A to select the text field contents', () => {
+    const selectAll = vi.fn();
+    hotkeyManager.registerAction('selectAll', selectAll);
+    hotkeyManager.bindAllActions();
+
+    const [input] = makeTextTargets();
+    const event = pressOn(input, {
+      key: 'a',
+      code: 'KeyA',
+      keyCode: 65,
+      which: 65,
+      ctrlKey: true,
+    });
+
+    expect(selectAll).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('still fires shortcuts when focus is on a non-text control', () => {
+    // Range sliders and checkboxes accept focus but not typed text; the
+    // viewer and gallery shortcuts must keep working while one is focused.
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    document.body.appendChild(slider);
+
+    const deleteSelected = vi.fn();
+    hotkeyManager.registerAction('deleteSelected', deleteSelected);
+    hotkeyManager.bindAllActions();
+
+    pressOn(slider, { key: 'Delete', code: 'Delete', keyCode: 46, which: 46 });
+
+    expect(deleteSelected).toHaveBeenCalledTimes(1);
+  });
+});
