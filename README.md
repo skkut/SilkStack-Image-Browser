@@ -5,7 +5,7 @@
 **SilkStack Image Browser** is a **local image browser and manager** focused on viewing AI-generated images & videos.
 It scans your folders, parses metadata from popular tools (ComfyUI, Automatic1111) and lets you search, filter and organize your images by prompt, model, and more - running entirely on your local machine.
 
-![SilkStack Image Browser main UI](docs/screenshot-hero-grid.webp)
+![SilkStack Image Browser main UI](docs/screenshots/library.webp)
 
 ---
 
@@ -27,21 +27,186 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 - **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid.
 - **Lenses (premium)** - automatic concept collections: each Lens watches for a concept across the semantic index, and photos join as they are indexed.
 - **Image Compare (premium)** - overlay two same-shaped renders in their own window and wipe between them with a hover slider.
+- **LoRA caption generator (premium)** - turn an album into a LoRA training dataset: a local vision model writes a caption for every photo, captions stay editable with an optional trigger word, and export copies the photos with a matching `.txt` caption file for each.
 - **AI features (premium)** - [semantic search](#semantic-search---search-by-meaning), [AI auto-tagging](#ai-auto-tagging) and [similarity stacks](#similarity-stacks--prompt-variation-highlighting), all running **fully locally** on your own GPU.
 - **…and plenty of usable features** - just try it out 😉.
 
 ---
 
 
-## The viewing experience
+## Screenshots
 
-![Image viewer with in-prompt search and minimap](docs/Image-View-Ctrl-F-Minimap.jpg)
+_A visual tour of SilkStack — the adaptive library grid, themes, search and stacks, albums and lenses, the image viewer and image compare._
 
-- **Zoom & minimap** - zoom into the details and a minimap appears in the corner showing which part of the image you are looking at; drag it to move around. The footer keeps your zoom percentage with a one-click reset.
-- **`Ctrl+F` in the viewer** - search inside the prompt of the image on screen, however long it is. Matches are highlighted with a match counter; `Enter` and `Shift+Enter` step through them, `Esc` closes the search.
-- **Compact window mode** - collapse the viewer into a slim window that shows nothing but the image, so it can sit beside your generation tool while you work.
+![SilkStack at a glance — annotated overview of the main window](docs/screenshots/at-a-glance.webp)
 
-![Compact window mode viewer](docs/Compact-window-mode-viewer.jpg)
+<p align="center"><sub><b>At a glance</b> — switch between Library, Stacks, Albums, Lenses and Models; sidebar folders with emoji icons; similar prompts collapsed into stacks; semantic search and the AI switch; AI models, auto-tags and VRAM in the footer.</sub></p>
+
+### Library
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/library-filtered-base-model.webp" alt="Library filtered by base model Krea 2" width="100%">
+      <br>
+      <sub><b>Filtered by base model</b> — the <code>Krea 2</code> chip narrows 5,999 images down to the 3,437 generated on that architecture.</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/library-stacked.webp" alt="Library with similarity stacks enabled" width="100%">
+      <br>
+      <sub><b>Similarity stacks on</b> — near-identical generations collapse into a single stack card.</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/library-unstacked.webp" alt="Library with stacks turned off" width="100%">
+      <br>
+      <sub><b>Stacks off</b> — every image appears on its own in the justified grid.</sub>
+    </td>
+  </tr>
+</table>
+
+### Themes &amp; layout
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/dark-mode.webp" alt="SilkStack in dark mode" width="100%">
+      <br>
+      <sub><b>Dark mode</b> — the full interface in charcoal, with file names shown on each tile.</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/light-mode-sidebar-open.webp" alt="Light mode with the filters sidebar open" width="100%">
+      <br>
+      <sub><b>Light mode, sidebar open</b> — folders, megapixels, favourites &amp; tags, models, base models, LoRAs, schedulers and advanced filters.</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/screenshots/light-mode-sidebar-closed.webp" alt="Light mode with the sidebar collapsed" width="100%">
+      <br>
+      <sub><b>Light mode, sidebar closed</b> — the image-first layout: the filter panel folds away into an icon rail.</sub>
+    </td>
+  </tr>
+</table>
+
+### Semantic search &amp; similarity stacks
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/semantic-search.webp" alt="Semantic search for the word animal" width="100%">
+      <br>
+      <sub><b>Semantic search</b> — searching for “animal” by meaning; hits carry a ✨ badge and can be ordered by Relevance.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/stack-view-grouped.webp" alt="Stack view grouped by model" width="100%">
+      <br>
+      <sub><b>Stack view, grouped by model</b> — open a stack and group its variations by Prompt, Model or LoRAs.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/stack-view-highlight.webp" alt="Prompt difference highlighting in the stack view" width="100%">
+      <br>
+      <sub><b>Prompt difference highlighting</b> — with Prompt grouping and Highlight on, the exact words that differ between the prompts are marked in yellow.</sub>
+    </td>
+  </tr>
+</table>
+
+### Albums &amp; Lenses
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/albums-overview.webp" alt="Albums overview with cover collages" width="100%">
+      <br>
+      <sub><b>Albums</b> — hand-picked collections shown as cover collages with their photo counts.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/albums-list.webp" alt="Albums overview in another sort order" width="100%">
+      <br>
+      <sub><b>Albums overview, re-sorted</b> — albums sort newest/oldest, A–Z/Z–A or random, and the search box narrows them by name.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/album-great-lions.webp" alt="The Great Lions album opened" width="100%">
+      <br>
+      <sub><b>An album opened — Great Lions</b> — the Library’s justified grid, selection tools and right-click menu, narrowed to the album’s photos.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/album-museum-art.webp" alt="The Museum Art album opened" width="100%">
+      <br>
+      <sub><b>An album opened — Museum Art</b> — add photos, rename, re-describe or delete albums; the files themselves stay untouched on disk.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/lens.webp" alt="A Lens titled Creatures" width="100%">
+      <br>
+      <sub><b>Lenses</b> — automatic concept collections: the “Creatures” lens fills itself from the semantic index as photos are indexed, and removed photos stay out until restored.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/lora-captions.webp" alt="LoRA captions dialog for an album" width="70%">
+      <br>
+      <sub><b>LoRA caption generator</b> — generate and edit a caption for every photo in an album with a local vision model, prefix an optional trigger word, then export the album as a LoRA training dataset: each photo plus a matching <code>.txt</code> caption file beside it.</sub>
+    </td>
+  </tr>
+</table>
+
+### Viewer &amp; image compare
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/image-viewer-search-minimap.webp" alt="Image viewer with Ctrl+F prompt search and minimap" width="100%">
+      <br>
+      <sub><b>Image viewer — zoom, minimap &amp; Ctrl+F</b> — search inside a long prompt with a match counter, and a minimap shows which part of the image you are looking at.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshot-imagemodal.webp" alt="Image viewer with the metadata sidebar" width="100%">
+      <br>
+      <sub><b>Image viewer — metadata sidebar</b> — prompt, negative prompt, generation details, tags and favourites beside the picture.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/compact-window-mode.webp" alt="Compact window mode showing only the image" width="100%">
+      <br>
+      <sub><b>Compact window mode</b> — the viewer shrinks to nothing but the image, ready to sit beside your generation tool while you work.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/compare-overlay-full.webp" alt="Image compare in overlay wipe mode" width="100%">
+      <br>
+      <sub><b>Image compare — overlay wipe</b> — drag the split line across the picture to wipe one render over the other; the footer shows each image’s share.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/compare-side-by-side-full.webp" alt="Image compare side by side" width="100%">
+      <br>
+      <sub><b>Image compare — side by side</b> — two panes that share the same zoom and pan, so equal regions stay matched.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/compare-overlay-zoomed.webp" alt="Overlay wipe zoomed in on both images" width="100%">
+      <br>
+      <sub><b>Overlay wipe, zoomed in</b> — scroll (or use − / +) to scale both pictures together; the window grows with the zoom.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/compare-side-by-side-zoomed.webp" alt="Side-by-side compare zoomed to 305 percent" width="100%">
+      <br>
+      <sub><b>Side by side at 305%</b> — both panes zoom together to inspect the same detail.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/compare-resolutions.webp" alt="Comparing two files of different resolutions side by side" width="100%">
+      <br>
+      <sub><b>Different file resolutions</b> — an upscaled render compared against its smaller source in the same view.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
