@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-17
+
 ### Added
 
 - **Choose Light, Dark or System appearance** — **Settings → General → Display** now has a **Theme** control with **Light**, **Dark** and **System** options. **System** (the default) keeps following the operating system's appearance as before; **Light** or **Dark** pins the whole app — main window, popped-out viewer, stack, collection and compare windows, and native window chrome — regardless of the system setting, and the choice is remembered across restarts.

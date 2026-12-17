@@ -75,7 +75,7 @@ jobs:
         # private source. Bump AI_INTELLIGENCE_REVISION at every release and
         # record it in the release body (see mpl-covered-sources/SOURCES.md).
         env:
-          AI_INTELLIGENCE_REVISION: 2a20cca941cb125a71ac230a29442a41bc4cc5d7
+          AI_INTELLIGENCE_REVISION: 517d1ccee46a5e27558f5b7524b438de81c7d537
         run: git clone https://oauth2:${{ secrets.GH_PAT }}@github.com/skkut/ai-intelligence.git ai-intelligence && git -C ai-intelligence checkout $AI_INTELLIGENCE_REVISION
 
       - name: Install Node.js
