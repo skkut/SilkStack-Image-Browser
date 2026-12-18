@@ -3753,7 +3753,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   ? "text-gray-600 cursor-not-allowed"
                   : "text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10"
               }`}
-              title={isIndexing ? "Cannot delete during indexing" : "Delete image"}
+              title={isIndexing ? "Cannot delete during indexing" : "Delete image (Del)"}
             >
               <Trash2 size={14} />
             </button>
@@ -4100,7 +4100,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   title={
                     isIndexing
                       ? "Cannot delete during indexing"
-                      : "Delete image"
+                      : "Delete image (Del)"
                   }
                 >
                   <Trash2 size={16} />
