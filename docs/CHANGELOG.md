@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **The viewer's floating controls stay out of the picture until you need them** — the image count, previous/next arrows, zoom controls, minimap and viewer action buttons now start hidden and fade in together when you hover any of them, then fade away again when you move off. The picture stays unobstructed while viewing, and hidden controls no longer intercept clicks, pans or drags.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added

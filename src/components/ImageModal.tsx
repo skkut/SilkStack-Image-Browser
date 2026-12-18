@@ -1685,6 +1685,42 @@ const ImageModal: React.FC<ImageModalProps> = ({
   // A live minimap drag: the image drops its easing so the picture keeps up with
   // the box rather than trailing it.
   const [isMinimapDragging, setIsMinimapDragging] = useState(false);
+  // The viewer's floating controls stay out of the way until the pointer is
+  // over one of them: a pristine picture at rest, and the whole set revealed
+  // together the moment any one is hovered. One shared flag drives every
+  // cluster. Each cluster's wrapper is the hover sensor and stays hit-testable;
+  // the controls inside stop taking pointer events while hidden, so an
+  // invisible button can never be clicked or steal a pan/drag from the pane.
+  const [overlayControlsVisible, setOverlayControlsVisible] = useState(false);
+  const [isOverlayPressed, setIsOverlayPressed] = useState(false);
+  const showOverlayControls = useCallback(
+    () => setOverlayControlsVisible(true),
+    [],
+  );
+  const hideOverlayControls = useCallback(
+    () => setOverlayControlsVisible(false),
+    [],
+  );
+  const beginOverlayPress = useCallback(() => setIsOverlayPressed(true), []);
+  // A gesture that starts in the controls (slider drag, slider scrub) can carry
+  // the pointer outside its wrapper while the button is still down — keep the
+  // set visible until release instead of hiding it mid-drag.
+  useEffect(() => {
+    if (!isOverlayPressed) return;
+    const release = () => setIsOverlayPressed(false);
+    window.addEventListener("mouseup", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("mouseup", release);
+      window.removeEventListener("blur", release);
+    };
+  }, [isOverlayPressed]);
+  const overlayVisible =
+    overlayControlsVisible || isOverlayPressed || isMinimapDragging;
+  const overlayVisibilityClass = overlayVisible ? "opacity-100" : "opacity-0";
+  const overlayInteractionClass = overlayVisible
+    ? "pointer-events-auto"
+    : "pointer-events-none";
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -3765,7 +3801,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
             ? "w-full h-full rounded-none"
             : isStandaloneWindow ? "flex-1 w-full rounded-none overflow-hidden"
             : "w-full h-full max-w-[98vw] max-h-[98vh] bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl overflow-hidden ring-1 ring-gray-50/10"
-        } relative group/modal flex ${
+        } relative flex ${
           // A compact window is the picture's own size and can be narrower than
           // the `md` breakpoint, where the ordinary layout stacks the two — but
           // the pane and the panel here are a row by construction: the panel is a
@@ -3873,40 +3909,70 @@ const ImageModal: React.FC<ImageModalProps> = ({
           )}
 
           {onNavigatePrevious && (
-            <button
-              onClick={onNavigatePrevious}
-              className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-gray-950/50 text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
+            <div
+              data-testid="viewer-overlay-prev"
+              className={`absolute left-4 top-1/2 transform -translate-y-1/2 transition-opacity ${overlayVisibilityClass}`}
+              onMouseEnter={showOverlayControls}
+              onMouseLeave={hideOverlayControls}
+              onMouseDownCapture={beginOverlayPress}
             >
-              ←
-            </button>
+              <button
+                onClick={onNavigatePrevious}
+                className={`bg-gray-950/50 text-gray-50 rounded-full p-2 ${overlayInteractionClass}`}
+              >
+                ←
+              </button>
+            </div>
           )}
           {onNavigateNext && (
-            <button
-              onClick={onNavigateNext}
-              className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-gray-950/50 text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
+            <div
+              data-testid="viewer-overlay-next"
+              className={`absolute right-4 top-1/2 transform -translate-y-1/2 transition-opacity ${overlayVisibilityClass}`}
+              onMouseEnter={showOverlayControls}
+              onMouseLeave={hideOverlayControls}
+              onMouseDownCapture={beginOverlayPress}
             >
-              →
-            </button>
+              <button
+                onClick={onNavigateNext}
+                className={`bg-gray-950/50 text-gray-50 rounded-full p-2 ${overlayInteractionClass}`}
+              >
+                →
+              </button>
+            </div>
           )}
 
-          <div className="absolute top-4 left-4 bg-gray-950/60 text-gray-50 px-3 py-1 rounded-full text-sm font-medium backdrop-blur-sm border border-gray-50/20">
-            {currentIndex + 1} / {totalImages}
+          <div
+            data-testid="viewer-overlay-count"
+            className={`absolute top-4 left-4 transition-opacity ${overlayVisibilityClass}`}
+            onMouseEnter={showOverlayControls}
+            onMouseLeave={hideOverlayControls}
+            onMouseDownCapture={beginOverlayPress}
+          >
+            <div className="bg-gray-950/60 text-gray-50 px-3 py-1 rounded-full text-sm font-medium backdrop-blur-sm border border-gray-50/20 pointer-events-none">
+              {currentIndex + 1} / {totalImages}
+            </div>
           </div>
 
           {!isVideo && (
             // The minimap and the controls share one bottom-right stack: the map
             // sits directly above the controls with no offset to keep in sync.
-            // pointer-events pass through the stack's own box (the gap between the
-            // two) so a pan drag started there still reaches the pane.
+            // The stack wrapper is the hover sensor and the interactive pieces
+            // only take pointer events while the controls are visible, so a
+            // hidden stack can neither catch a click nor steal a pan/drag from
+            // the picture beneath it. The wrapper's own uncovered gap matches
+            // the pane the way the pointer-events-none box did before: a press
+            // there bubbles straight through to the pane's handlers.
             <div
-              className={`zoom-controls absolute bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none transition-opacity ${
-                isMinimapDragging
-                  ? "opacity-100"
-                  : "opacity-0 group-hover/modal:opacity-100"
-              }`}
+              data-testid="viewer-overlay-zoom"
+              className={`absolute bottom-4 right-4 z-50 flex flex-col items-end gap-2 transition-opacity ${overlayVisibilityClass}`}
+              onMouseEnter={showOverlayControls}
+              onMouseLeave={hideOverlayControls}
+              onMouseDownCapture={beginOverlayPress}
             >
               {showMinimap && (
-                <div className="bg-gray-950/60 backdrop-blur-sm border border-gray-50/20 rounded-lg p-1 shadow-lg pointer-events-auto">
+                <div
+                  className={`bg-gray-950/60 backdrop-blur-sm border border-gray-50/20 rounded-lg p-1 shadow-lg ${overlayInteractionClass}`}
+                >
                   <ImageMinimap
                     thumbnailUrl={preferredThumbnailUrl ?? imageUrl!}
                     imageWidth={viewMetrics!.imageWidth}
@@ -3921,7 +3987,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 </div>
               )}
               <div
-                className="zoom-controls flex items-center gap-2 bg-gray-950/60 rounded-lg p-2 backdrop-blur-sm border border-gray-50/20 pointer-events-auto"
+                className={`zoom-controls flex items-center gap-2 bg-gray-950/60 rounded-lg p-2 backdrop-blur-sm border border-gray-50/20 ${overlayInteractionClass}`}
                 onMouseDown={(e) => e.stopPropagation()}
                 onMouseMove={(e) => e.stopPropagation()}
                 onMouseUp={(e) => e.stopPropagation()}
@@ -3994,10 +4060,16 @@ const ImageModal: React.FC<ImageModalProps> = ({
           )}
 
           {(!isStandaloneWindow || isFullscreen) && (
-            <div className="absolute top-4 right-14 flex items-center gap-2">
+            <div
+              data-testid="viewer-overlay-actions"
+              className={`absolute top-4 right-14 flex items-center gap-2 transition-opacity ${overlayVisibilityClass}`}
+              onMouseEnter={showOverlayControls}
+              onMouseLeave={hideOverlayControls}
+              onMouseDownCapture={beginOverlayPress}
+            >
                 <button
                   onClick={toggleFullscreen}
-                  className="bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
+                  className={`bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 ${overlayInteractionClass}`}
                   title={isFullscreen ? "Exit Fullscreen (Enter)" : "Fullscreen (Enter)"}
                 >
                   {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
@@ -4005,7 +4077,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 {isStandaloneWindow && (
                   <button
                     onClick={toggleCompactMode}
-                    className={`rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity ${
+                    className={`rounded-full p-2 ${overlayInteractionClass} ${
                       isCompactMode
                         ? "bg-blue-500/20 text-blue-700 dark:text-blue-400"
                         : "bg-gray-950/60 text-gray-400 hover:text-gray-50"
@@ -4020,7 +4092,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 <button
                   onClick={handleDelete}
                   disabled={isIndexing}
-                  className={`bg-gray-950/60 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity ${
+                  className={`bg-gray-950/60 rounded-full p-2 ${overlayInteractionClass} ${
                     isIndexing
                       ? "text-gray-600 cursor-not-allowed"
                       : "text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/20"
@@ -4035,7 +4107,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 </button>
                 <button
                   onClick={() => toggleSidebar()}
-                  className="bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
+                  className={`bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 ${overlayInteractionClass}`}
                   aria-label={
                     sidebarHidden ? "Expand sidebar" : "Collapse sidebar"
                   }
@@ -4054,13 +4126,21 @@ const ImageModal: React.FC<ImageModalProps> = ({
         </div>
 
         {(!isStandaloneWindow || isFullscreen) && (
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 z-[60] bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 opacity-0 group-hover/modal:opacity-100 transition-opacity"
-            title="Close"
+          <div
+            data-testid="viewer-overlay-close"
+            className={`absolute top-4 right-4 z-[60] transition-opacity ${overlayVisibilityClass}`}
+            onMouseEnter={showOverlayControls}
+            onMouseLeave={hideOverlayControls}
+            onMouseDownCapture={beginOverlayPress}
           >
-            <X size={16} />
-          </button>
+            <button
+              onClick={onClose}
+              className={`bg-gray-950/60 text-gray-400 hover:text-gray-50 rounded-full p-2 ${overlayInteractionClass}`}
+              title="Close"
+            >
+              <X size={16} />
+            </button>
+          </div>
         )}
 
         {/* Metadata Panel */}

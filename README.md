@@ -21,7 +21,7 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 - **Auto-tags (premium) and manual tags** for faster organization and discovery (see [Auto-Tagging Documentation](docs/AUTO-TAGGING.md)).
 - **Full image viewer** with zoom and a minimap for navigating large images, `Ctrl+F` to search inside the prompt, and a compact window mode that shows nothing but the image.
 - **Collapsible, image-first UI** - panels fold away for an uninterrupted view, the window layout is more compact, and sidebar folders can carry emoji icons.
-- **Automatic system theme** - SilkStack follows the OS light/dark setting, with no manual theme switching.
+- **Automatic system theme** - SilkStack follows the OS light/dark setting, with manual theme switching.
 - **Removable drives** - add folders from USB drives, SD cards or mounted encrypted drives; they remain invisible when unmounted and are restored automatically when the drive is reconnected.
 - **Drag & Drop to ComfyUI** - drag an image onto ComfyUI to load its prompt and workflow.
 - **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid.
