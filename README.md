@@ -26,7 +26,7 @@ It scans your folders, parses metadata from popular tools (ComfyUI, Automatic111
 - **Drag & Drop to ComfyUI** - drag an image onto ComfyUI to load its prompt and workflow.
 - **Albums (premium)** - manual photo collections for favourites, categories or LoRA training sets, viewable as one grid.
 - **Lenses (premium)** - automatic concept collections: each Lens watches for a concept across the semantic index, and photos join as they are indexed.
-- **Image Compare (premium)** - overlay two same-shaped renders in their own window and wipe between them with a hover slider.
+- **Image Compare (premium)** - overlay two same-shaped renders in their own window and swipe between them with a hover slider.
 - **LoRA caption generator (premium)** - turn an album into a LoRA training dataset: a local vision model writes a caption for every photo, captions stay editable with an optional trigger word, and export copies the photos with a matching `.txt` caption file for each.
 - **AI features (premium)** - [semantic search](#semantic-search---search-by-meaning), [AI auto-tagging](#ai-auto-tagging) and [similarity stacks](#similarity-stacks--prompt-variation-highlighting), all running **fully locally** on your own GPU.
 - **…and plenty of usable features** - just try it out 😉.
