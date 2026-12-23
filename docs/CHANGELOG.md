@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The image grid no longer overlaps after resizing the window or deleting an image** — rows are repositioned for the new layout in the same frame, instead of keeping the previous row spacing until you scroll.
 - **Metadata from newer ComfyUI save nodes and custom-node workflows now resolves** — WebP files written by nodes such as SaveCompressedWeppy (which store the workflow and prompt in different EXIF tags than SaveWebP) are read correctly, and workflows built from unregistered custom nodes (for example an upscale-only KandinskySR workflow) now resolve the model, VAE and sampling settings by walking the graph and reading conventionally named inputs, without adding a definition per node.
 
 ## [2.7.0] - 2026-12-17

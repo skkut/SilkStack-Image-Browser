@@ -36,6 +36,34 @@ export const getItemAspectRatio = (item: IndexedImage | ImageStack): number => {
 };
 
 /**
+ * Index of the first row whose height changed between two layouts — the
+ * earliest index whose cached react-window offset is stale.
+ *
+ * Returns `null` when nothing react-window has measured can be stale: every
+ * shared index has the same height and no trailing rows were removed.
+ * Appending rows past the old end needs no invalidation — those indices were
+ * never measured. Only heights matter to react-window; it caches offsets and
+ * sizes, while a row's content comes from props.
+ */
+export const firstChangedRowIndex = (
+  prevRows: LayoutRow[],
+  rows: LayoutRow[],
+): number | null => {
+  if (prevRows.length === 0) return null;
+
+  const shared = Math.min(prevRows.length, rows.length);
+  let index = 0;
+  while (index < shared && prevRows[index].height === rows[index].height) {
+    index++;
+  }
+
+  // A shorter list with an unchanged prefix still invalidates the rows that
+  // were dropped off the end, so `index < prevRows.length` covers both a
+  // mid-list height change and a removal.
+  return index < prevRows.length ? index : null;
+};
+
+/**
  * Computes a justified layout for images, similar to Google Photos or Flickr.
  * Images are scaled to have the same height in a row, and the row height is adjusted
  * so that the row perfectly fills the container width.

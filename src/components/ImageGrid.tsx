@@ -1,9 +1,8 @@
 import { VariableSizeList as List, ListChildComponentProps, areEqual } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
-import { computeJustifiedLayout, getItemAspectRatio, type LayoutRow } from '../utils/layoutAlgo';
+import { computeJustifiedLayout, firstChangedRowIndex, getItemAspectRatio, type LayoutRow } from '../utils/layoutAlgo';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { flushSync } from 'react-dom';
 import { type IndexedImage, type BaseMetadata, ImageStack, type LibraryStackContext } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useImageStore } from '../store/useImageStore';
@@ -813,7 +812,8 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
   const lastResizeTimeRef = useRef(0);
   
   // Resize anchor tracking
-  const rowsRef = useRef<any[]>([]);
+  const rowsRef = useRef<LayoutRow[]>([]);
+  const prevRowsRef = useRef<LayoutRow[]>([]);
   const resizeAnchorRef = useRef<{ id: string, offsetRatio: number } | null>(null);
 
 
@@ -877,8 +877,22 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
   const rows = useMemo(() => {
       // Account for padding (p-2 = 16px) and scrollbar (approx 17px) to avoid horizontal scroll
       const safeWidth = width || 0;
-      const availableWidth = Math.max(1, safeWidth - 36); 
-      return computeJustifiedLayout(itemsToRender, availableWidth, imageSize);
+      const availableWidth = Math.max(1, safeWidth - 36);
+      const nextRows = computeJustifiedLayout(itemsToRender, availableWidth, imageSize);
+
+      // react-window's VariableSizeList memoizes every row's offset and size
+      // in its own instance and never re-reads itemSize for an index it has
+      // already measured. Invalidate that cache here — before <List> renders
+      // with these rows in the same commit — so the first paint after a
+      // resize, deletion or zoom change already uses the new offsets. Doing
+      // this in a layout effect is too late: the List has already committed
+      // the old style.top values, and without a re-render the overlapped rows
+      // stayed on screen until the next scroll rendered the List again.
+      const changedAt = firstChangedRowIndex(prevRowsRef.current, nextRows);
+      if (changedAt !== null) {
+        listRef.current?.resetAfterIndex(changedAt, false);
+      }
+      return nextRows;
   }, [itemsToRender, width, imageSize]);
 
   React.useLayoutEffect(() => {
@@ -910,44 +924,17 @@ const ImageGrid: React.FC<ImageGridProps & { width: number; height: number }> = 
     }
   }, [libraryStackContext, rows.length, itemsToRender.length]);
 
-  const prevRowsRef = useRef<LayoutRow[]>([]);
-
-  // ── Atomic layout-shift correction ──────────────────────────────────
-  // When row heights change (e.g. lazy-loaded thumbnails reveal real
-  // image dimensions), two things must happen atomically BEFORE the
-  // browser paints:
-  //   1. resetAfterIndex  – clear react-window's stale position cache
-  //   2. scroll anchoring – adjust scrollTop so the visible anchor item
-  //      stays at the same visual position on screen
-  //
-  // flushSync ensures step 1's forceUpdate is processed synchronously
-  // so that when step 2 runs, react-window has already repositioned
-  // every item to its correct geometric location.
+  // ── Scroll anchoring on layout shift ────────────────────────────────
+  // Row-height changes (resize, deletion, zoom, late-loaded dimensions) are
+  // detected in the `rows` memo, which invalidates react-window's cached
+  // offsets before <List> renders the new layout — so by the time this layout
+  // effect runs, the committed DOM already has the correct style.top values
+  // and scrollHeight. All that is left is to shift scrollTop so the visible
+  // anchor item stays at the same on-screen position.
   React.useLayoutEffect(() => {
-    // Detect the first row whose height changed
-    let firstChangedIndex = 0;
-    const prevRows = prevRowsRef.current;
-
-    while (firstChangedIndex < Math.min(rows.length, prevRows.length)) {
-      if (rows[firstChangedIndex].height !== prevRows[firstChangedIndex].height) {
-        break;
-      }
-      firstChangedIndex++;
-    }
-
     prevRowsRef.current = rows;
     rowsRef.current = rows;
 
-    // Step 1: synchronously invalidate react-window cache so items
-    //         are repositioned with correct style.top values
-    if (listRef.current && firstChangedIndex < prevRows.length) {
-      flushSync(() => {
-        listRef.current!.resetAfterIndex(firstChangedIndex, false);
-      });
-    }
-
-    // Step 2: now that positions are correct, adjust the scroll bar
-    //         so the anchor item stays pixel-perfect on screen
     if (
       gridRef.current &&
       resizeAnchorRef.current &&
