@@ -30,15 +30,22 @@ function sanitizeJson(jsonString: string): string {
 }
 
 /**
- * Minimal TIFF IFD walker that reads the Make (0x010F) and Model (0x0110)
- * ASCII tags. ComfyUI SaveWebP (VideoHelperSuite) stores its metadata there:
- *   Make  = "workflow:{...}"  (UI graph JSON)
- *   Model = "prompt:{...}"    (execution prompt JSON)
+ * Minimal TIFF IFD0 walker that pulls ComfyUI's `workflow:` / `prompt:`
+ * payloads out of EXIF ASCII tags.
+ *
+ * Different ComfyUI save nodes choose different tags:
+ *   SaveWebP (VideoHelperSuite): Make (0x010F)    = "workflow:{...}",
+ *                                Model (0x0110)   = "prompt:{...}"
+ *   SaveCompressedWeppy:         ImageDescription (0x010E) = "workflow:{...}",
+ *                                Make (0x010F)    = "prompt:{...}"
+ * The tag-to-payload mapping is therefore not trustworthy. Read every ASCII
+ * tag and route each value by its own `workflow:` / `prompt:` prefix.
+ *
  * Pure byte math — no dependencies, so it also works when exifr rejects the
  * input (ArrayBuffer/Buffer realm mismatches make exifr throw "Invalid input
  * argument", which previously killed the whole WebP extraction).
  */
-function extractComfyFromTiffMakeModel(tiff: Uint8Array): ImageMetadata | null {
+function extractComfyFromTiff(tiff: Uint8Array): ImageMetadata | null {
     if (tiff.length < 8) return null;
     const isBE = tiff[0] === 0x4d;
     const readU16 = (o: number): number =>
@@ -54,45 +61,44 @@ function extractComfyFromTiffMakeModel(tiff: Uint8Array): ImageMetadata | null {
     const count = readU16(ifd0);
     if (ifd0 + 2 + count * 12 > tiff.length) return null;
 
-    const tagValues = new Map<number, Uint8Array>();
+    const decoder = new TextDecoder();
+    const asciiValues: string[] = [];
     for (let i = 0; i < count; i++) {
         const entry = ifd0 + 2 + i * 12;
-        const tag = readU16(entry);
         const type = readU16(entry + 2);
         const valueCount = readU32(entry + 4);
-        if (type === 2 && valueCount > 0) {
-            // ASCII — inline when ≤ 4 bytes, otherwise at the given offset
-            let bytes: Uint8Array;
-            if (valueCount <= 4) {
-                bytes = tiff.slice(entry + 8, entry + 8 + valueCount);
-            } else {
-                const off = readU32(entry + 8);
-                bytes = off + valueCount <= tiff.length
-                    ? tiff.slice(off, off + valueCount)
-                    : new Uint8Array();
-            }
-            tagValues.set(tag, bytes);
-        }
-    }
+        if (type !== 2 || valueCount === 0) continue;
 
-    const stripPrefix = (bytes: Uint8Array | undefined): string | null => {
-        if (!bytes || bytes.length === 0) return null;
-        const text = new TextDecoder().decode(bytes).replace(/\0+$/, '').trim();
-        const match = text.match(/^(workflow|prompt)\s*:(.*)$/is);
-        return match ? match[2] : null;
-    };
+        // ASCII — inline when ≤ 4 bytes, otherwise at the given offset
+        let bytes: Uint8Array;
+        if (valueCount <= 4) {
+            bytes = tiff.slice(entry + 8, entry + 8 + valueCount);
+        } else {
+            const off = readU32(entry + 8);
+            if (off + valueCount > tiff.length) continue;
+            bytes = tiff.slice(off, off + valueCount);
+        }
+        asciiValues.push(decoder.decode(bytes).replace(/\0+$/, '').trim());
+    }
 
     let workflow: any;
     let prompt: any;
-    try {
-        const workflowText = stripPrefix(tagValues.get(0x010f));
-        const promptText = stripPrefix(tagValues.get(0x0110));
-        if (workflowText === null && promptText === null) return null;
-        if (workflowText !== null) workflow = JSON.parse(sanitizeJson(workflowText));
-        if (promptText !== null) prompt = JSON.parse(sanitizeJson(promptText));
-    } catch {
-        // Malformed tag — let downstream parsing try
-        return null;
+    for (const text of asciiValues) {
+        const match = text.match(/^(workflow|prompt)\s*:(.*)$/is);
+        if (!match) continue;
+        const kind = match[1].toLowerCase();
+        const payload = match[2].trim();
+        if (!payload) continue;
+        try {
+            const parsed = JSON.parse(sanitizeJson(payload));
+            if (kind === 'workflow' && workflow === undefined) {
+                workflow = parsed;
+            } else if (kind === 'prompt' && prompt === undefined) {
+                prompt = parsed;
+            }
+        } catch {
+            // Malformed tag — try the remaining tags / let downstream parsing handle
+        }
     }
 
     if (workflow === undefined && prompt === undefined) return null;
@@ -1221,9 +1227,10 @@ export async function parseWebPMetadata(buffer: ArrayBuffer): Promise<ImageMetad
       return null;
     }
 
-    // ComfyUI SaveWebP keeps workflow/prompt in the Make/Model tags — read
-    // them straight from the TIFF bytes (see extractComfyFromTiffMakeModel).
-    const comfyFromTiff = extractComfyFromTiffMakeModel(new Uint8Array(exifChunkData));
+    // ComfyUI save nodes (SaveWebP, SaveCompressedWeppy, …) keep the
+    // workflow/prompt payloads in EXIF ASCII tags — read them straight from
+    // the TIFF bytes (see extractComfyFromTiff).
+    const comfyFromTiff = extractComfyFromTiff(new Uint8Array(exifChunkData));
     if (comfyFromTiff) {
       return comfyFromTiff;
     }

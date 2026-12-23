@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - **The viewer's floating controls stay out of the picture until you need them** — the image count, previous/next arrows, zoom controls, minimap and viewer action buttons now start hidden and fade in together when you hover any of them, then fade away again when you move off. The picture stays unobstructed while viewing, and hidden controls no longer intercept clicks, pans or drags.
 
+### Fixed
+
+- **Metadata from newer ComfyUI save nodes and custom-node workflows now resolves** — WebP files written by nodes such as SaveCompressedWeppy (which store the workflow and prompt in different EXIF tags than SaveWebP) are read correctly, and workflows built from unregistered custom nodes (for example an upscale-only KandinskySR workflow) now resolve the model, VAE and sampling settings by walking the graph and reading conventionally named inputs, without adding a definition per node.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added

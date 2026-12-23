@@ -155,6 +155,8 @@ export function getMetadataParser(metadata: ImageMetadata): ParserModule | null 
                     scheduler: resolvedParams.scheduler || '',
                     sampler: resolvedParams.sampler_name || '',
                     loras: Array.isArray(resolvedParams.lora) ? resolvedParams.lora : (resolvedParams.lora ? [resolvedParams.lora] : []),
+                    vae: resolvedParams.vae || resolvedParams.vaes?.[0]?.name,
+                    denoise: resolvedParams.denoise,
                     tags: resolvedParams.tags || [],
                 } as BaseMetadata;
             },

@@ -1,5 +1,6 @@
 import { resolve, resolveAll, resolveFacts } from './comfyui/traversalEngine';
 import { ParserNode, NodeRegistry, WorkflowFacts } from './comfyui/nodeRegistry';
+import { extractGenericMetadata } from './comfyui/genericResolver';
 
 // Lazy-loaded zlib for Node.js environment
 let zlibPromise: Promise<any> | null = null;
@@ -599,6 +600,10 @@ function createNodeMap(workflow: any, prompt: any): Graph {
                     class_type: wNode.type,
                     inputs: {},
                     widgets_values: wNode.widgets_values || [],
+                    widgets_values_named:
+                        wNode.widgets_values_named && typeof wNode.widgets_values_named === 'object'
+                            ? wNode.widgets_values_named
+                            : undefined,
                     mode: wNode.mode || 0,
                     // Keep the node's own input definitions (name + slot order) so
                     // slot-based name resolution can fall back to them when the
@@ -1303,7 +1308,52 @@ export function resolvePromptFromGraph(workflow: any, prompt: any): Record<strin
   if (editHistory.length > 0) {
     results.editHistory = editHistory;
   }
-  
+
+  // --- GENERIC FALLBACK: node-agnostic metadata scan ---
+  // Custom node packs keep adding loaders/samplers the registry has never
+  // heard of. Walk upstream from the output nodes and read named inputs by
+  // convention (model_name/ckpt_name, vae_name, seed, steps, cfg, …). Only
+  // fields the rule-based extraction left empty are filled.
+  const generic = extractGenericMetadata(graph);
+  const genericallyResolved: string[] = [];
+  if (!results.model && generic.model) {
+    results.model = generic.model;
+    genericallyResolved.push('model');
+  }
+  if (!results.vae && generic.vae) {
+    results.vae = generic.vae;
+    genericallyResolved.push('vae');
+  }
+  if (results.seed == null && generic.seed != null) {
+    results.seed = generic.seed;
+    genericallyResolved.push('seed');
+  }
+  if (results.steps == null && generic.steps != null) {
+    results.steps = generic.steps;
+    genericallyResolved.push('steps');
+  }
+  if (results.cfg == null && generic.cfg != null) {
+    results.cfg = generic.cfg;
+    genericallyResolved.push('cfg');
+  }
+  if (!results.sampler_name && generic.sampler_name) {
+    results.sampler_name = generic.sampler_name;
+    genericallyResolved.push('sampler_name');
+  }
+  if (!results.scheduler && generic.scheduler) {
+    results.scheduler = generic.scheduler;
+    genericallyResolved.push('scheduler');
+  }
+  if (results.denoise == null && generic.denoise != null) {
+    results.denoise = generic.denoise;
+    genericallyResolved.push('denoise');
+  }
+  if (genericallyResolved.length > 0) {
+    telemetry.warnings.push(
+      `Resolved missing metadata via generic node scan: ${genericallyResolved.join(', ')}`,
+    );
+  }
+
   // Extract ComfyUI version
   const comfyVersion = extractComfyVersion(workflow, prompt);
   if (comfyVersion) {
@@ -1344,7 +1394,21 @@ export function resolveWorkflowFactsFromGraph(
       return null;
     }
 
-    return resolveFacts({ startNode: terminalNode, graph });
+    const facts = resolveFacts({ startNode: terminalNode, graph });
+
+    // Fill anything the registry-based traversal left empty with the
+    // node-agnostic scan (same fallback as resolvePromptFromGraph).
+    const generic = extractGenericMetadata(graph);
+    if (!facts.model.base && generic.model) facts.model.base = generic.model;
+    if (!facts.model.vae && generic.vae) facts.model.vae = generic.vae;
+    if (facts.sampling.seed == null && generic.seed != null) facts.sampling.seed = generic.seed;
+    if (facts.sampling.steps == null && generic.steps != null) facts.sampling.steps = generic.steps;
+    if (facts.sampling.cfg == null && generic.cfg != null) facts.sampling.cfg = generic.cfg;
+    if (!facts.sampling.sampler_name && generic.sampler_name) facts.sampling.sampler_name = generic.sampler_name;
+    if (!facts.sampling.scheduler && generic.scheduler) facts.sampling.scheduler = generic.scheduler;
+    if (facts.sampling.denoise == null && generic.denoise != null) facts.sampling.denoise = generic.denoise;
+
+    return facts;
   } catch (error) {
     console.warn('[ComfyUI Parser] Failed to resolve workflow facts:', error);
     return null;

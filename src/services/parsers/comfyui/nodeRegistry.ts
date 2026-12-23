@@ -22,6 +22,10 @@ export interface ParserNode {
   class_type: string;
   inputs: Record<string, any[] | any>;
   widgets_values?: any[];
+  // Newer ComfyUI frontends mirror widget values by name in the UI workflow
+  // ("widgets_values_named"). Lets node-agnostic extraction read unknown
+  // nodes' widgets without a registry entry.
+  widgets_values_named?: Record<string, any>;
   mode?: number; // Para detectar nós silenciados (0: ativo, 2/4: mudo/bypass)
   // Original input definitions from the workflow JSON (name + slot order).
   // Used as a fallback for slot-based input-name resolution when the
