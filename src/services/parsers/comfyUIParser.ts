@@ -440,12 +440,21 @@ function createNodeMap(workflow: any, prompt: any): Graph {
      * longer than what the registry declares (e.g. TextGenerate).
      */
     const resolveInputNameBySlot = (node: any, slot: number): string | undefined => {
+        // The node's own input definitions are authoritative for this
+        // workflow: ComfyUI assigns link target slots against that array.
+        // The registry's input order describes the node type loosely and can
+        // disagree with a given frontend/version — e.g. CLIPTextEncode is
+        // [text, clip] in current workflows but [clip, text] in the registry,
+        // so trusting the registry rewrites a clip link onto `text` and
+        // discards the real prompt link.
+        const ownName = node?._json_inputs?.[slot]?.name;
+        if (typeof ownName === 'string' && ownName) return ownName;
         const nodeDef = NodeRegistry[node?.class_type];
         if (nodeDef) {
             const name = Object.keys(nodeDef.inputs)[slot];
             if (name) return name;
         }
-        return node?._json_inputs?.[slot]?.name;
+        return undefined;
     };
 
     // 1. Função recursiva para construir o grafo e mapas de proxies
