@@ -20,6 +20,8 @@ import * as extractors from './extractors';
 export interface ParserNode {
   id: string;
   class_type: string;
+  /** User-visible node title from the workflow (or prompt `_meta.title`). */
+  title?: string;
   inputs: Record<string, any[] | any>;
   widgets_values?: any[];
   // Newer ComfyUI frontends mirror widget values by name in the UI workflow

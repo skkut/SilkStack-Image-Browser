@@ -1,4 +1,5 @@
 import { NodeRegistry, ParamMappingRule, ParserNode, ComfyTraversableParam, ComfyNodeDataType, NodeDefinition, WorkflowFacts } from './nodeRegistry';
+import { isSystemPromptInputName, isSystemPromptNode } from './promptGuards';
 
 type NodeLink = [string, number];
 type Graph = Record<string, ParserNode>;
@@ -39,10 +40,18 @@ const NEGATIVE_INPUT_RE = /negative|_neg$/i;
 /** Names that read as a positive prompt, e.g. `positive`, `positive_prompt`. */
 const POSITIVE_INPUT_RE = /positive/i;
 
+/** Input names that directly carry the user's text prompt on a generator/passthrough node. */
+const PROMPT_INPUT_RE =
+  /^(prompt|prompt_text|prompt_input|user_prompt|input_prompt|text|text_input|value|string|positive|positive_prompt)$/i;
+
 /**
  * Orders an unknown node's linked inputs by how likely each name is to carry
  * the value currently being looked for. Purely name-based and node-agnostic —
  * it encodes conventions shared across node packs, not any one node's layout.
+ *
+ * System/instruction prompt inputs are dropped entirely: they are never the
+ * image prompt, and an enhancer node often has both `prompt` (the user text)
+ * and a much longer `system_prompt` (instructions).
  *
  * For a positive-prompt lookup a `negative` link is tried after a neutral one
  * (and vice versa for `negativePrompt`), so an untyped passthrough carrying
@@ -53,13 +62,24 @@ function orderUnknownInputs(
   param: ComfyTraversableParam | 'generic',
 ): string[] {
   const rank = (name: string): number => {
+    if (param === 'prompt') {
+      if (PROMPT_INPUT_RE.test(name)) return 0;
+      if (NEGATIVE_INPUT_RE.test(name)) return 3;
+      if (RESOURCE_INPUT_RE.test(name)) return 2;
+      return 1;
+    }
+    if (param === 'negativePrompt') {
+      if (NEGATIVE_INPUT_RE.test(name)) return 0;
+      if (POSITIVE_INPUT_RE.test(name)) return 3;
+      if (RESOURCE_INPUT_RE.test(name)) return 2;
+      return 1;
+    }
     if (RESOURCE_INPUT_RE.test(name)) return 3;
-    const looksNegative = NEGATIVE_INPUT_RE.test(name);
-    if (param === 'prompt') return looksNegative ? 2 : 1;
-    if (param === 'negativePrompt') return looksNegative ? 0 : 1;
     return 1;
   };
-  return Object.keys(inputs || {}).sort((a, b) => rank(a) - rank(b));
+  return Object.keys(inputs || {})
+    .filter((name) => !isSystemPromptInputName(name))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -78,6 +98,13 @@ function traverse(
 ): any {
   // Handle null or undefined node
   if (!currentNode) {
+    return state.targetParam === 'lora' ? accumulator : null;
+  }
+
+  // A node that is itself a system/instruction prompt source must never
+  // answer a prompt lookup (its text is instructions for an LLM node, not
+  // the image prompt).
+  if (isSystemPromptNode(currentNode)) {
     return state.targetParam === 'lora' ? accumulator : null;
   }
 

@@ -284,7 +284,7 @@ const compactStepRate = (notches: number): number =>
  * that has been lived with. Approaching the fit from above it turns proportional,
  * so the step that lands on 1 is not the largest resize of the gesture.
  */
-const stepZoom = (zoom: number, notches: number): number => {
+const stepZoom = (zoom: number, notches: number, maxZoom = MAX_ZOOM): number => {
   // Decided by where the step lands, not by where it starts: an absolute 0.25
   // off anything below COMPACT_GROW_MAX_STEP moves the frame further than the
   // paced growth is ever allowed to move it. The ceiling exists because the cost
@@ -294,7 +294,7 @@ const stepZoom = (zoom: number, notches: number): number => {
   const next = proportional
     ? zoom * compactStepRate(notches)
     : zoom + notches * 0.25;
-  return Math.min(Math.max(1, next), MAX_ZOOM);
+  return Math.min(Math.max(1, next), Math.max(maxZoom, MAX_ZOOM));
 };
 
 const createImageUrlFromFileData = (
@@ -1679,6 +1679,12 @@ const ImageModal: React.FC<ImageModalProps> = ({
   // Zoom and pan states
   const [zoom, setZoom] = useState(1);
   const [displayedZoomPercentage, setDisplayedZoomPercentage] = useState(100);
+  // Laid-out pixels per natural pixel at zoom 1. Read off the <img> element
+  // rather than derived from the metadata dimensions and the pane: the element
+  // is what the transform scales, and in compact mode — where it is pinned to a
+  // fixed size — it is the only measurement that matches what is on screen.
+  // 0 until the image has been measured.
+  const [fitScale, setFitScale] = useState(0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -1802,8 +1808,25 @@ const ImageModal: React.FC<ImageModalProps> = ({
       const baseScale = img.clientWidth / img.naturalWidth;
       const currentTrueZoom = Math.round(zoom * baseScale * 100);
       setDisplayedZoomPercentage(currentTrueZoom);
+      setFitScale(baseScale);
     }
   }, [zoom]);
+
+  // The transform scale that draws one image pixel per screen pixel. A file
+  // whose fit is smaller than a tenth of its own size — an upscale well past
+  // 50 MP on a normal pane — needs more than the old 10x ceiling to reach it.
+  const oneToOneZoom = fitScale > 0 ? 1 / fitScale : 1;
+  // The zoom ceiling stays MAX_ZOOM of the fit for every file that could already
+  // reach 100% inside it — the behaviour that has always been there — and only
+  // grows for the ones whose 100% lies beyond it. `zoom` is in the list so a
+  // pane that widens under a magnified picture (lowering the 1:1 scale) can
+  // never leave the slider with a maximum below the value it is showing.
+  const maxZoom = Math.max(MAX_ZOOM, oneToOneZoom, zoom);
+  // Within half a percent of 1:1 — the tolerance the rounded percentage readout
+  // can show as "100%". 0 fitScale means unmeasured; at the fit of an image
+  // that fits its pane that already is 100%.
+  const isAtActualSize =
+    fitScale > 0 ? Math.abs(zoom * fitScale - 1) < 0.005 : zoom === 1;
 
   useEffect(() => {
     updateZoomPercentage();
@@ -3034,8 +3057,9 @@ const ImageModal: React.FC<ImageModalProps> = ({
       if (stepCompactSize(notches)) return;
 
       setZoom((prevZoom) => {
-        // Floored at the fit (1), capped at 10x.
-        const newZoom = stepZoom(prevZoom, notches);
+        // Floored at the fit (1), capped at the effective ceiling — 10x, or the
+        // 1:1 scale when a file is too large to reach it inside 10x.
+        const newZoom = stepZoom(prevZoom, notches, maxZoom);
 
         if (newZoom === prevZoom) return prevZoom;
 
@@ -3110,6 +3134,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
       // the pane, and the pane's width depends on the panel's.
       sidebarShare,
       stepCompactSize,
+      maxZoom,
     ],
   );
 
@@ -3208,7 +3233,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
     if (stepCompactSize(2)) return;
 
     // Half a magnification a press, as it has always been.
-    const newZoom = stepZoom(zoom, 2);
+    const newZoom = stepZoom(zoom, 2, maxZoom);
     if (newZoom === zoom) return;
 
     setZoom(newZoom);
@@ -3223,7 +3248,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
   const handleZoomOut = () => {
     if (stepCompactSize(-2)) return;
 
-    const newZoom = stepZoom(zoom, -2);
+    const newZoom = stepZoom(zoom, -2, maxZoom);
     if (newZoom === zoom) return;
 
     setZoom(newZoom);
@@ -3245,6 +3270,22 @@ const ImageModal: React.FC<ImageModalProps> = ({
     if (isCompactMode) {
       compactHandSizedRef.current = false;
       setCompactUserScale(1);
+    }
+  };
+
+  // Jump straight to 1:1 — the actual-size counterpart to Reset's fit. The pan
+  // is scaled about the pane's centre the way the step buttons do it, so the
+  // spot the user was looking at stays under the middle of the pane.
+  const handleActualSizeZoom = () => {
+    const target = oneToOneZoom;
+    if (Math.abs(target - zoom) < 0.0001) return;
+
+    setZoom(target);
+    if (target <= 1) {
+      setPan({ x: 0, y: 0 });
+    } else {
+      const ratio = target / zoom;
+      setPan((prev) => clampPan(prev.x * ratio, prev.y * ratio, target));
     }
   };
 
@@ -4014,12 +4055,15 @@ const ImageModal: React.FC<ImageModalProps> = ({
                   // slider", which a slider cannot express — the wheel and the
                   // buttons have it, and they are where the gesture was asked for.
                   min={MIN_ZOOM}
-                  max={MAX_ZOOM}
+                  max={maxZoom}
                   step="0.1"
                   value={zoom}
                   onMouseDown={(e) => e.stopPropagation()}
                   onChange={(e) => {
-                    const newZoom = Math.max(MIN_ZOOM, parseFloat(e.target.value));
+                    const newZoom = Math.min(
+                      maxZoom,
+                      Math.max(MIN_ZOOM, parseFloat(e.target.value)),
+                    );
                     if (newZoom === zoom) return;
                     setZoom(newZoom);
                     if (newZoom <= 1) {
@@ -4034,7 +4078,7 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 />
                 <button
                   onClick={handleZoomIn}
-                  disabled={zoom >= MAX_ZOOM}
+                  disabled={zoom >= maxZoom}
                   className="text-gray-50 p-1 hover:bg-gray-50/20 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   title="Zoom In"
                 >
@@ -4043,6 +4087,14 @@ const ImageModal: React.FC<ImageModalProps> = ({
                 <div className="text-gray-50 text-xs font-mono w-10 text-center">
                   {displayedZoomPercentage}%
                 </div>
+                <button
+                  onClick={handleActualSizeZoom}
+                  disabled={isAtActualSize}
+                  className="text-gray-50 px-2 py-1 hover:bg-gray-50/20 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-all text-xs font-medium"
+                  title="Actual Size (100%)"
+                >
+                  100%
+                </button>
                 <button
                   onClick={handleResetZoom}
                   // Reset goes back *to* the fit, from either side of it — which

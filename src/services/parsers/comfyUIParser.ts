@@ -1,6 +1,7 @@
 import { resolve, resolveAll, resolveFacts } from './comfyui/traversalEngine';
 import { ParserNode, NodeRegistry, WorkflowFacts } from './comfyui/nodeRegistry';
 import { extractGenericMetadata } from './comfyui/genericResolver';
+import { isSystemPromptInputName, isSystemPromptNode } from './comfyui/promptGuards';
 
 // Lazy-loaded zlib for Node.js environment
 let zlibPromise: Promise<any> | null = null;
@@ -607,6 +608,7 @@ function createNodeMap(workflow: any, prompt: any): Graph {
                 graph[instanceId] = {
                     id: instanceId,
                     class_type: wNode.type,
+                    title: typeof wNode.title === 'string' ? wNode.title : undefined,
                     inputs: {},
                     widgets_values: wNode.widgets_values || [],
                     widgets_values_named:
@@ -636,14 +638,32 @@ function createNodeMap(workflow: any, prompt: any): Graph {
             graph[id] = {
                 id,
                 class_type: (pNode as any).class_type,
+                title: typeof (pNode as any)._meta?.title === 'string'
+                    ? (pNode as any)._meta.title
+                    : undefined,
                 inputs: (pNode as any).inputs || {},
                 widgets_values: (pNode as any).widgets_values || [],
                 mode: 0,
             };
         } else {
             const node = graph[id];
-            if ((pNode as any).inputs) Object.assign(node.inputs, (pNode as any).inputs);
+            if ((pNode as any).inputs) {
+                // Keep the execution prompt's input key order first. Assigning
+                // into the workflow-seeded object retained keys inserted during
+                // subgraph link processing (e.g. system_prompt) ahead of the
+                // real `prompt` input, making unknown-node traversal order
+                // depend on link-processing order.
+                const promptInputs = (pNode as any).inputs as Record<string, any>;
+                const mergedInputs: Record<string, any> = { ...promptInputs };
+                for (const [key, value] of Object.entries(node.inputs)) {
+                    if (!(key in mergedInputs)) mergedInputs[key] = value;
+                }
+                node.inputs = mergedInputs;
+            }
             if ((pNode as any).class_type) node.class_type = (pNode as any).class_type;
+            if (!node.title && typeof (pNode as any)._meta?.title === 'string') {
+                node.title = (pNode as any)._meta.title;
+            }
             if ((pNode as any).widgets_values) {
                 node.widgets_values = (pNode as any).widgets_values;
             } else {
@@ -839,6 +859,26 @@ const TEXT_INPUT_NAMES = new Set([
 ]);
 
 /**
+ * Node IDs that hold system/instruction prompts: nodes explicitly titled as
+ * such, plus any node linked into an input named like `system_prompt`.
+ * Fallback scanners must never treat their text as the image prompt.
+ */
+function collectSystemPromptNodeIds(graph: Graph): Set<string> {
+  const ids = new Set<string>();
+  for (const [id, node] of Object.entries(graph)) {
+    if (isSystemPromptNode(node)) ids.add(id);
+    for (const [inputName, value] of Object.entries(node.inputs || {})) {
+      if (!isSystemPromptInputName(inputName)) continue;
+      if (Array.isArray(value) && value.length === 2 &&
+          (typeof value[0] === 'string' || typeof value[0] === 'number')) {
+        ids.add(String(value[0]));
+      }
+    }
+  }
+  return ids;
+}
+
+/**
  * Recursively collects text from a node and, when a text input is a
  * link, follows it to the upstream node.  This is a best-effort
  * collector for the global fallback — it only follows links that
@@ -849,21 +889,25 @@ function collectTextFromNodeDeep(
   node: ParserNode,
   graph: Graph,
   visited: Set<string> = new Set(),
+  excludedNodes: Set<string> = new Set(),
 ): string | null {
   if (!node || !node.class_type || node.mode === 2 || node.mode === 4) return null;
+  if (excludedNodes.has(node.id) || isSystemPromptNode(node)) return null;
   if (visited.has(node.id)) return null;
   visited.add(node.id);
 
   // --- Catch-all for any node whose text sits directly in inputs ---
   for (const inputName of TEXT_INPUT_NAMES) {
+    if (isSystemPromptInputName(inputName)) continue;
     const raw = node.inputs?.[inputName];
     if (typeof raw === 'string' && raw.length > 3) return raw;
     // If the input is a link to another text-source node, follow it
     if (Array.isArray(raw) && raw.length === 2) {
       const [upstreamId] = raw;
+      if (excludedNodes.has(String(upstreamId))) continue;
       const upstream = graph[upstreamId];
       if (upstream) {
-        const result = collectTextFromNodeDeep(upstream, graph, visited);
+        const result = collectTextFromNodeDeep(upstream, graph, visited, excludedNodes);
         if (result) return result;
       }
     }
@@ -888,7 +932,10 @@ function collectTextFromNodeDeep(
  *  Tier 2 — Known text-source node types with deep link following
  *  Tier 3 — Any other node whose widgets_values contain something prompt-shaped
  */
-function collectAllPossiblePrompts(graph: Graph): { positive: string[]; negative: string[] } {
+function collectAllPossiblePrompts(
+  graph: Graph,
+  excludedNodes: Set<string> = new Set(),
+): { positive: string[]; negative: string[] } {
   // CLIPTextEncode is the canonical prompt carrier — its text is always the
   // intended generation prompt. Other text-source nodes (PrimitiveStringMultiline,
   // etc.) may contain system prompts, templates, or helper strings that are much
@@ -902,6 +949,7 @@ function collectAllPossiblePrompts(graph: Graph): { positive: string[]; negative
   for (const nodeId in graph) {
     const node = graph[nodeId];
     if (!node.class_type || node.mode === 2 || node.mode === 4) continue;
+    if (excludedNodes.has(nodeId) || isSystemPromptNode(node)) continue;
 
     // --- Tier 1: CLIPTextEncode / Flux nodes (HIGHEST PRIORITY) ---
     if (node.class_type.includes('CLIPTextEncode')) {
@@ -911,9 +959,11 @@ function collectAllPossiblePrompts(graph: Graph): { positive: string[]; negative
 
       if (Array.isArray(textInput) && textInput.length === 2) {
         const [upstreamId] = textInput;
-        const upstream = graph[upstreamId];
-        if (upstream) {
-          text = collectTextFromNodeDeep(upstream, graph);
+        if (!excludedNodes.has(String(upstreamId))) {
+          const upstream = graph[upstreamId];
+          if (upstream) {
+            text = collectTextFromNodeDeep(upstream, graph, new Set(), excludedNodes);
+          }
         }
       }
       if (!text) {
@@ -945,7 +995,7 @@ function collectAllPossiblePrompts(graph: Graph): { positive: string[]; negative
     // --- Tier 2: Known text-source node types (LOWER PRIORITY) ---
     if (TEXT_SOURCE_NODE_TYPES.has(node.class_type)) {
       // Try deep collection (handles linked inputs through concat chains)
-      const deepText = collectTextFromNodeDeep(node, graph);
+      const deepText = collectTextFromNodeDeep(node, graph, new Set(), excludedNodes);
       if (deepText && deepText.length > 3) {
         otherPositive.push(deepText);
         continue;
@@ -1018,6 +1068,7 @@ function deepPromptReconstructor(
   terminalNode: ParserNode | null,
   graph: Graph,
   param: 'prompt' | 'negativePrompt',
+  excludedNodes: Set<string> = new Set(),
 ): string | null {
   // Names of conditioning inputs on terminal nodes (positive vs negative)
   const CONDITIONING_INPUTS: Record<string, string[]> = {
@@ -1054,8 +1105,10 @@ function deepPromptReconstructor(
   while (queue.length > 0) {
     const nodeId = queue.shift()!;
     if (visited.has(nodeId)) continue;
+    if (excludedNodes.has(nodeId)) continue;
     const node = graph[nodeId];
     if (!node || !node.class_type) continue;
+    if (isSystemPromptNode(node)) continue;
     if (node.mode === 2 || node.mode === 4) continue; // muted
     // Skip loader/scaler/preview/note nodes — their widget strings are file
     // names (e.g. "Bana.jpg", "qwen_image_vae.safetensors"), not prompt text.
@@ -1069,6 +1122,8 @@ function deepPromptReconstructor(
 
     if (node.inputs) {
       for (const [inputName, value] of Object.entries(node.inputs)) {
+        // System/instruction prompts are never the image prompt.
+        if (isSystemPromptInputName(inputName)) continue;
         // Never cross to the opposite conditioning side: a positive lookup
         // must not read `negative_*`, and a negative lookup must not read
         // `positive*`. This is what keeps two mutually exclusive prompts apart.
@@ -1082,8 +1137,8 @@ function deepPromptReconstructor(
           collectedTexts.push(value);
         } else if (Array.isArray(value) && value.length === 2) {
           // Follow every link — we're being exhaustive in fallback mode
-          const linkId = value[0] as string;
-          if (!visited.has(linkId)) {
+          const linkId = String(value[0]);
+          if (!visited.has(linkId) && !excludedNodes.has(linkId)) {
             queue.push(linkId);
           }
         }
@@ -1177,6 +1232,11 @@ export function resolvePromptFromGraph(workflow: any, prompt: any): Record<strin
 
   const terminalNode = findTerminalNode(graph);
 
+  // Nodes that are system/instruction prompts (title or `system_prompt` link
+  // source). Every fallback tier must ignore them — they are frequently much
+  // longer than the real prompt and would otherwise win "longest string".
+  const systemPromptNodeIds = collectSystemPromptNodeIds(graph);
+
   // Check if terminal node was found
   if (!terminalNode) {
     telemetry.warnings.push('No terminal node found');
@@ -1192,7 +1252,7 @@ export function resolvePromptFromGraph(workflow: any, prompt: any): Record<strin
   // --- TIER 2 FALLBACK: Global graph scanner ---
   // If standard traversal failed to find a prompt, use the global graph scanner
   if (!results.prompt || (typeof results.prompt === 'string' && results.prompt.length < 3)) {
-    const fallback = collectAllPossiblePrompts(graph);
+    const fallback = collectAllPossiblePrompts(graph, systemPromptNodeIds);
     const bestPositive = selectBestFallbackPrompt(fallback.positive);
     if (bestPositive) {
       results.prompt = bestPositive;
@@ -1207,14 +1267,14 @@ export function resolvePromptFromGraph(workflow: any, prompt: any): Record<strin
   // --- TIER 3 FALLBACK: Deep topological reconstructor ---
   // If STILL no prompt, try topology-only walking (works without any node definitions)
   if (!results.prompt || (typeof results.prompt === 'string' && results.prompt.length < 3)) {
-    const reconstructed = deepPromptReconstructor(terminalNode, graph, 'prompt');
+    const reconstructed = deepPromptReconstructor(terminalNode, graph, 'prompt', systemPromptNodeIds);
     if (reconstructed) {
       results.prompt = reconstructed;
       telemetry.warnings.push('Prompt extracted via deep topological reconstructor (last resort)');
     }
   }
   if (!results.negativePrompt || (typeof results.negativePrompt === 'string' && results.negativePrompt.length < 3)) {
-    const reconstructedNeg = deepPromptReconstructor(terminalNode, graph, 'negativePrompt');
+    const reconstructedNeg = deepPromptReconstructor(terminalNode, graph, 'negativePrompt', systemPromptNodeIds);
     if (reconstructedNeg) {
       results.negativePrompt = reconstructedNeg;
       telemetry.warnings.push('Negative prompt extracted via deep topological reconstructor (last resort)');
@@ -1228,7 +1288,7 @@ export function resolvePromptFromGraph(workflow: any, prompt: any): Record<strin
     telemetry.warnings.push(
       `Prompt was non-string (${typeof results.prompt}) — forcibly re-extracting from CLIPTextEncode`,
     );
-    const fallback = collectAllPossiblePrompts(graph);
+    const fallback = collectAllPossiblePrompts(graph, systemPromptNodeIds);
     const bestPositive = selectBestFallbackPrompt(fallback.positive);
     results.prompt = bestPositive || '';
   }

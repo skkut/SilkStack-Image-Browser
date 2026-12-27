@@ -4,12 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **100% zoom button in the image viewer** — a **100%** button sits just before **Reset** and jumps straight to actual size (one image pixel per screen pixel) for any image.
+
 ### Changed
 
 - **The viewer's floating controls stay out of the picture until you need them** — the image count, previous/next arrows, zoom controls, minimap and viewer action buttons now start hidden and fade in together when you hover any of them, then fade away again when you move off. The picture stays unobstructed while viewing, and hidden controls no longer intercept clicks, pans or drags.
 
 ### Fixed
 
+- **Very large images can be zoomed all the way to 100%** — the viewer's zoom range now always reaches actual size, however small the image's fit is, instead of stopping at a fixed 10× of the fit (which fell short of 100% for upscales beyond roughly 50 MP). Smaller images keep the existing range and steps.
+- **ComfyUI system prompts are never shown as the image prompt** — workflows that enhance a prompt with an LLM node (`TextGenerateV2` and similar) now resolve the user's positive prompt instead of the long `system_prompt` instruction block: system-prompt inputs and nodes are skipped by graph traversal and by every fallback scanner.
 - **ComfyUI prompts no longer fall back to a subgraph template default** — link targets are now resolved against each node's own input order instead of the registry's, so a CLIP connection can no longer overwrite a CLIPTextEncode node's `text` link and leave a stale template prompt (such as an old `ye-pop` positive) in the metadata view.
 - **The image grid no longer overlaps after resizing the window or deleting an image** — rows are repositioned for the new layout in the same frame, instead of keeping the previous row spacing until you scroll.
 - **Metadata from newer ComfyUI save nodes and custom-node workflows now resolves** — WebP files written by nodes such as SaveCompressedWeppy (which store the workflow and prompt in different EXIF tags than SaveWebP) are read correctly, and workflows built from unregistered custom nodes (for example an upscale-only KandinskySR workflow) now resolve the model, VAE and sampling settings by walking the graph and reading conventionally named inputs, without adding a definition per node.
