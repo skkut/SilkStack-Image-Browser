@@ -23,8 +23,12 @@ import { promisify } from "util";
 import * as fileWatcher from "./fileWatcher.mjs";
 import { maybeSendUsagePing } from "./usagePing.mjs";
 import { getSystemDateFormat } from "./systemDateFormat.mjs";
-import { relocateCacheRecord } from "./cacheRelocation.mjs";
+import { relocateCacheRecord, relocateFolderCache } from "./cacheRelocation.mjs";
 import { pruneCacheEntries } from "./cachePruner.mjs";
+import {
+  normalizeFolderName,
+  validateFolderName,
+} from "./folderRenameRules.mjs";
 import { destinationName } from "./moveDestination.mjs";
 import { dragFilePaths } from "./dragFiles.mjs";
 import { restoreTrashedFiles } from "./trashRestore.mjs";
@@ -1458,6 +1462,38 @@ const isInternalPath = (filePath) => {
 
 const isAllowedOrInternal = (filePath) =>
   isPathAllowed(filePath) || isInternalPath(filePath);
+
+/**
+ * Keep the library allow-list attached to a folder rename.
+ *
+ * An allowed root is either the renamed folder itself or sits inside it
+ * (nested library roots). Both must follow the new path; everything else is
+ * left untouched. Called by the `rename-folder` handler immediately after the
+ * filesystem rename so the very next IPC (the derived-file relocation) already
+ * sees the new paths as allowed.
+ */
+const remapAllowedDirectoryPaths = (oldPath, newPath) => {
+  const oldNormalized = path.normalize(oldPath);
+  const newNormalized = path.normalize(newPath);
+  const oldFolded = foldPathCase(oldNormalized);
+  const next = new Set();
+
+  for (const allowed of allowedDirectoryPaths) {
+    const allowedNormalized = path.normalize(allowed);
+    const allowedFolded = foldPathCase(allowedNormalized);
+    if (allowedFolded === oldFolded) {
+      next.add(newNormalized);
+    } else if (allowedFolded.startsWith(oldFolded + path.sep)) {
+      const suffix = allowedNormalized.slice(oldNormalized.length);
+      next.add(path.normalize(newNormalized + suffix));
+    } else {
+      next.add(allowed);
+    }
+  }
+
+  allowedDirectoryPaths.clear();
+  for (const entry of next) allowedDirectoryPaths.add(entry);
+};
 
 // =============================================================================
 // `silkstack-media://` request handler
@@ -4197,6 +4233,116 @@ function setupFileOperationHandlers() {
     }
   });
 
+  // Rename a folder in place (same parent directory). The renderer re-keys
+  // every path-derived record itself; main only touches the filesystem and
+  // keeps the library allow-list attached to the new path.
+  ipcMain.handle("rename-folder", async (event, oldPathArg, newNameArg) => {
+    try {
+      if (typeof oldPathArg !== "string" || typeof newNameArg !== "string") {
+        return { success: false, error: "Invalid arguments" };
+      }
+
+      const oldPath = path.normalize(oldPathArg);
+      if (!path.isAbsolute(oldPath)) {
+        return { success: false, error: "Folder path must be absolute." };
+      }
+      if (!isPathAllowed(oldPath)) {
+        console.error(
+          "SECURITY VIOLATION: Attempted to rename folder outside of allowed directories:",
+          oldPath,
+        );
+        return {
+          success: false,
+          error:
+            "Access denied: Cannot rename folders outside of the allowed directories.",
+        };
+      }
+
+      const validation = validateFolderName(newNameArg);
+      if (!validation.valid) {
+        return { success: false, error: validation.error };
+      }
+      const newName = normalizeFolderName(newNameArg);
+
+      const root = path.parse(oldPath).root;
+      if (path.normalize(root) === oldPath) {
+        return { success: false, error: "Cannot rename a drive or filesystem root." };
+      }
+
+      let stats;
+      try {
+        stats = await fs.stat(oldPath);
+      } catch (error) {
+        return {
+          success: false,
+          error:
+            error?.code === "ENOENT"
+              ? "Folder no longer exists."
+              : error?.message || "Failed to inspect folder.",
+        };
+      }
+      if (!stats.isDirectory()) {
+        return { success: false, error: "Only folders can be renamed." };
+      }
+
+      const newPath = path.normalize(path.join(path.dirname(oldPath), newName));
+      if (newPath === oldPath) {
+        return { success: true, oldPath, newPath, name: newName };
+      }
+
+      // Check for a collision. A case-only rename on a case-insensitive
+      // filesystem resolves to the same entry; realpath tells the two apart
+      // (fs.access would report "exists" for the folder being renamed).
+      let samePhysical = false;
+      try {
+        const [realOld, realNew] = await Promise.all([
+          fs.realpath(oldPath),
+          fs.realpath(newPath),
+        ]);
+        const compareReal = (value) =>
+          process.platform === "win32" || process.platform === "darwin"
+            ? path.normalize(value).toLowerCase()
+            : path.normalize(value);
+        samePhysical = compareReal(realOld) === compareReal(realNew);
+      } catch {
+        samePhysical = false;
+      }
+      if (!samePhysical) {
+        let exists = false;
+        try {
+          await fs.access(newPath);
+          exists = true;
+        } catch (error) {
+          if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") {
+            return {
+              success: false,
+              error: error?.message || "Failed to check target path.",
+            };
+          }
+        }
+        if (exists) {
+          return {
+            success: false,
+            error: "A folder with that name already exists.",
+          };
+        }
+      }
+
+      console.log("Renaming folder:", oldPath, "to", newPath);
+      await fs.rename(oldPath, newPath);
+      remapAllowedDirectoryPaths(oldPath, newPath);
+      return {
+        success: true,
+        oldPath,
+        newPath,
+        name: path.basename(newPath),
+      };
+    } catch (error) {
+      console.error("Error renaming folder:", error);
+      return { success: false, error: error?.message || "Failed to rename folder." };
+    }
+  });
+
   // Handle batch file moving
   ipcMain.handle("move-files", async (event, args) => {
     try {
@@ -4293,8 +4439,11 @@ function setupFileOperationHandlers() {
   // worst case is the pre-existing "reprocess from scratch" behavior.
   ipcMain.handle("relocate-derived-files", async (event, args) => {
     try {
-      const moves = args?.moves;
-      if (!Array.isArray(moves) || moves.length === 0) {
+      const moveList = Array.isArray(args?.moves) ? args.moves : [];
+      const folderCaches = Array.isArray(args?.folderCaches)
+        ? args.folderCaches
+        : [];
+      if (moveList.length === 0 && folderCaches.length === 0) {
         return { success: false, error: "Invalid arguments" };
       }
 
@@ -4302,11 +4451,11 @@ function setupFileOperationHandlers() {
       const cacheDir = path.join(rootPath, "json_cache");
       await fs.mkdir(cacheDir, { recursive: true });
 
+      const safeCacheIdOf = (cacheId) =>
+        String(cacheId).replace(/[^a-zA-Z0-9-_]/g, "_");
+
       const chunkPathOf = (cacheId, index) =>
-        path.join(
-          cacheDir,
-          `${String(cacheId).replace(/[^a-zA-Z0-9-_]/g, "_")}_${index}.json`,
-        );
+        path.join(cacheDir, `${safeCacheIdOf(cacheId)}_${index}.json`);
 
       // IO port for the pure relocation module (electron/cacheRelocation.mjs).
       const cacheIo = {
@@ -4341,10 +4490,93 @@ function setupFileOperationHandlers() {
             JSON.stringify(records),
           );
         },
+        deleteCache: async (cacheId) => {
+          const mainPath = await getCacheFilePath(cacheId);
+          await fs.unlink(mainPath).catch((err) => {
+            if (err?.code !== "ENOENT") throw err;
+          });
+          const prefix = `${safeCacheIdOf(cacheId)}_`;
+          let files = [];
+          try {
+            files = await fs.readdir(cacheDir);
+          } catch (err) {
+            if (err?.code !== "ENOENT") throw err;
+          }
+          await Promise.all(
+            files
+              .filter((name) => name.startsWith(prefix))
+              .map((name) =>
+                fs.unlink(path.join(cacheDir, name)).catch((err) => {
+                  if (err?.code !== "ENOENT") throw err;
+                }),
+              ),
+          );
+        },
       };
 
+      // Folder-level cache rewrite: one pass per affected cache instead of a
+      // read-modify-write per image. Comes from a folder rename, where the
+      // folder's whole metadata cache shifts ids (and possibly cache id).
+      const folderCacheOutcomes = new Map();
+      const cacheStorageCaseInsensitive =
+        process.platform === "win32" || process.platform === "darwin";
+      for (const op of folderCaches) {
+        if (!op || typeof op !== "object") continue;
+        const sourceCacheId = op.sourceCacheId;
+        const targetCacheId = op.targetCacheId;
+        if (
+          typeof sourceCacheId !== "string" ||
+          typeof targetCacheId !== "string" ||
+          sourceCacheId.length === 0 ||
+          targetCacheId.length === 0
+        ) {
+          continue;
+        }
+        const sourceBusy = activeCacheWrites.has(sourceCacheId);
+        const targetBusy = activeCacheWrites.has(targetCacheId);
+        if (sourceBusy || targetBusy) {
+          folderCacheOutcomes.set(sourceCacheId, {
+            cacheMoved: false,
+            reason: "cache-write-in-progress",
+            changedRecords: 0,
+          });
+          continue;
+        }
+        const sourceSafe = safeCacheIdOf(sourceCacheId);
+        const targetSafe = safeCacheIdOf(targetCacheId);
+        const sameStorage = cacheStorageCaseInsensitive
+          ? sourceSafe.toLowerCase() === targetSafe.toLowerCase()
+          : sourceSafe === targetSafe;
+        try {
+          const outcome = await relocateFolderCache(cacheIo, {
+            sourceCacheId,
+            targetCacheId,
+            targetDirectoryPath: op.targetDirectoryPath,
+            targetDirectoryName: op.targetDirectoryName,
+            oldIdPrefix: op.oldIdPrefix,
+            newIdPrefix: op.newIdPrefix,
+            oldNamePrefix: op.oldNamePrefix,
+            newNamePrefix: op.newNamePrefix,
+            parserVersion: PARSER_VERSION,
+            now: Date.now(),
+            sameStorage,
+          });
+          folderCacheOutcomes.set(sourceCacheId, outcome);
+        } catch (err) {
+          console.error(
+            `Error relocating folder cache ${sourceCacheId}:`,
+            err,
+          );
+          folderCacheOutcomes.set(sourceCacheId, {
+            cacheMoved: false,
+            reason: err?.message || "folder-cache-relocation-failed",
+            changedRecords: 0,
+          });
+        }
+      }
+
       const results = [];
-      for (const move of moves) {
+      for (const move of moveList) {
         const { oldImageId, newImageId } = move;
         let newLastModified =
           typeof move.newLastModified === "number"
@@ -4387,32 +4619,49 @@ function setupFileOperationHandlers() {
 
         const sourceCacheId = move.sourceCacheId;
         const targetCacheId = move.targetCacheId || move.sourceCacheId;
-        const cacheWriteInFlight =
-          (sourceCacheId && activeCacheWrites.has(sourceCacheId)) ||
-          (targetCacheId && activeCacheWrites.has(targetCacheId));
+        const folderOutcome = sourceCacheId
+          ? folderCacheOutcomes.get(sourceCacheId)
+          : undefined;
 
-        if (sourceCacheId && targetCacheId && !cacheWriteInFlight) {
-          try {
-            const outcome = await relocateCacheRecord(cacheIo, {
-              move: { ...move, newLastModified },
-              parserVersion: PARSER_VERSION,
-              sourceCacheId,
-              targetCacheId,
-              targetDirectoryPath: move.targetRootId,
-              targetDirectoryName:
-                move.targetRootName || path.basename(move.targetRootId || ""),
-            });
-            cacheMoved = outcome.cacheMoved;
-            if (!cacheMoved && outcome.reason) error = error || outcome.reason;
-          } catch (err) {
-            console.error(
-              `Error relocating cache record for ${oldImageId}:`,
-              err,
-            );
-            error = error || err.message;
+        if (folderOutcome) {
+          // The whole folder's cache was already rewritten/migrated in one
+          // pass above; the move only inherits its outcome.
+          if (
+            folderOutcome.cacheMoved ||
+            folderOutcome.reason === "no-source-cache"
+          ) {
+            cacheMoved = true;
+          } else if (folderOutcome.reason) {
+            error = error || folderOutcome.reason;
           }
-        } else if (cacheWriteInFlight) {
-          error = error || "cache-write-in-progress";
+        } else {
+          const cacheWriteInFlight =
+            (sourceCacheId && activeCacheWrites.has(sourceCacheId)) ||
+            (targetCacheId && activeCacheWrites.has(targetCacheId));
+
+          if (sourceCacheId && targetCacheId && !cacheWriteInFlight) {
+            try {
+              const outcome = await relocateCacheRecord(cacheIo, {
+                move: { ...move, newLastModified },
+                parserVersion: PARSER_VERSION,
+                sourceCacheId,
+                targetCacheId,
+                targetDirectoryPath: move.targetRootId,
+                targetDirectoryName:
+                  move.targetRootName || path.basename(move.targetRootId || ""),
+              });
+              cacheMoved = outcome.cacheMoved;
+              if (!cacheMoved && outcome.reason) error = error || outcome.reason;
+            } catch (err) {
+              console.error(
+                `Error relocating cache record for ${oldImageId}:`,
+                err,
+              );
+              error = error || err.message;
+            }
+          } else if (cacheWriteInFlight) {
+            error = error || "cache-write-in-progress";
+          }
         }
 
         results.push({

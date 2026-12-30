@@ -142,6 +142,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     };
   },
   renameFile: (oldPath, newPath) => ipcRenderer.invoke('rename-file', oldPath, newPath),
+  renameFolder: (oldPath, newName) => ipcRenderer.invoke('rename-folder', oldPath, newName),
   setCurrentDirectory: (dirPath) => ipcRenderer.invoke('set-current-directory', dirPath),
   updateAllowedPaths: (paths) => ipcRenderer.invoke('update-allowed-paths', paths),
   showDirectoryDialog: () => ipcRenderer.invoke('show-directory-dialog'),

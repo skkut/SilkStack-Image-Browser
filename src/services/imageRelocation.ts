@@ -30,6 +30,7 @@
 
 import type {
   Directory,
+  FolderCacheRelocation,
   ImageRelocationMove,
   IndexedImage,
   RelocateDerivedFilesResult,
@@ -500,6 +501,7 @@ export function rebaseRelocatedImage(
 type ElectronApiWithRelocation = {
   relocateDerivedFiles?: (args: {
     moves: ImageRelocationMove[];
+    folderCaches?: FolderCacheRelocation[];
   }) => Promise<{
     success: boolean;
     results?: RelocateDerivedFilesResult[];
@@ -525,15 +527,24 @@ function getElectronApi(): ElectronApiWithRelocation | null {
  * metadata-cache records. Returns per-file results; `[]` when IPC is
  * unavailable (browser mode) or the call fails — a cache/thumbnail miss only
  * costs a re-parse/regeneration, never user data.
+ *
+ * `folderCaches` is the folder-rename fast path: each cache is rewritten once
+ * in main instead of once per record, and the moves only carry thumbnail
+ * renames. Omit it for ordinary file moves.
  */
 export async function relocateDerivedFiles(
   moves: ImageRelocationMove[],
+  folderCaches?: FolderCacheRelocation[],
 ): Promise<RelocateDerivedFilesResult[]> {
-  if (moves.length === 0) return [];
+  const hasFolderCaches = !!folderCaches && folderCaches.length > 0;
+  if (moves.length === 0 && !hasFolderCaches) return [];
   const api = getElectronApi();
   if (!api?.relocateDerivedFiles) return [];
   try {
-    const result = await api.relocateDerivedFiles({ moves });
+    const result = await api.relocateDerivedFiles({
+      moves,
+      ...(hasFolderCaches ? { folderCaches } : {}),
+    });
     if (!result?.success) {
       console.warn('[Relocation] relocate-derived-files failed:', result?.error);
       return [];

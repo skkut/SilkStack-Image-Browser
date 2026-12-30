@@ -177,9 +177,9 @@ _A visual tour of SilkStack — the adaptive library grid, themes, search and st
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/screenshots/compare-overlay-full.webp" alt="Image compare in overlay wipe mode" width="100%">
+      <img src="docs/screenshots/compare-overlay-full.webp" alt="Image compare in overlay swipe mode" width="100%">
       <br>
-      <sub><b>Image compare — overlay wipe</b> — drag the split line across the picture to wipe one render over the other; the footer shows each image’s share.</sub>
+      <sub><b>Image compare — overlay swipe</b> — drag the split line across the picture to swipe one render over the other; the footer shows each image’s share.</sub>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/screenshots/compare-side-by-side-full.webp" alt="Image compare side by side" width="100%">
@@ -189,9 +189,9 @@ _A visual tour of SilkStack — the adaptive library grid, themes, search and st
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/screenshots/compare-overlay-zoomed.webp" alt="Overlay wipe zoomed in on both images" width="100%">
+      <img src="docs/screenshots/compare-overlay-zoomed.webp" alt="Overlay swipe zoomed in on both images" width="100%">
       <br>
-      <sub><b>Overlay wipe, zoomed in</b> — scroll (or use − / +) to scale both pictures together; the window grows with the zoom.</sub>
+      <sub><b>Overlay swipe, zoomed in</b> — scroll (or use − / +) to scale both pictures together; the window grows with the zoom.</sub>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/screenshots/compare-side-by-side-zoomed.webp" alt="Side-by-side compare zoomed to 305 percent" width="100%">
@@ -290,19 +290,19 @@ The **Lenses** tab is for collections that follow a concept rather than a hand-p
 - **Separate from Albums.** Lenses use their own local database, their own tab, and never change album membership.
 - Everything stays **local and private**; concept text is stored on your machine and is never sent anywhere.
 
-### Image Compare - wipe between two renders
+### Image Compare - swipe between two renders
 
-Select exactly two images that share an aspect ratio and a **Compare** button appears in the selection toolbar. It opens a separate window with both pictures overlaid, and a split line you move by sliding the pointer across the image - the right-hand image wipes over the left, so a pose tweak, a LoRA's effect or an upscale against its source is visible in place.
+Select exactly two images that share an aspect ratio and a **Compare** button appears in the selection toolbar. It opens a separate window with both pictures overlaid, and a split line you move by sliding the pointer across the image - the right-hand image swipes over the left, so a pose tweak, a LoRA's effect or an upscale against its source is visible in place.
 
 - The action is offered only for **two stills of the same shape** (within a 1% ratio tolerance), so the overlay always lines up.
 - **Zoom into both at once.** Scroll the wheel (or use the footer's **− / +** controls) and both pictures scale together; the window grows with the zoom so the picture stays whole and in sync with each other.
-- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay wipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side.
+- **Side-by-side or overlay.** The footer's layout toggle switches between the overlay swipe and two side-by-side panes. Both panes share the same zoom and pan, so equal regions stay matched side by side.
 - **The window opens compacted to the picture** — the picture's own size at 1×, or the display's fit for a larger file — rather than as a large empty frame.
 
 ### License, privacy & offline use
 
 - The AI section is gated behind a premium license. Once activated, the license state is cryptographically stamped and verified locally.
-- Activating a key contacts Gumroad once to verify it. After that, a **lifetime** license is trusted offline indefinitely; a **subscription** is re-verified at most once a day when the app starts and keeps working offline for up to 14 days between successful checks.
+- Activating a premium license key, contacts Gumroad (licensing platform) to verify it. After that, a **lifetime** license is trusted offline indefinitely; a **subscription** is re-verified at most once a day and keeps working offline for up to 14 days between successful checks.
 - Your images, prompts, tags and search queries never leave your machine - all AI processing happens locally.
 - **Anonymous usage ping** - once a day the packaged app sends a random install ID, the app version, the OS and whether a license is active. Nothing from your library is included; the country comes from the connection and the IP is discarded.
 - **Base model lookup** (on by default, switched in **Settings → Base Models**) - to show which architecture each image came from, the app asks [civitai.com](https://civitai.com) about the checkpoint that generated it (a file hash if the metadata has one, otherwise the model name) and falls back to [huggingface.co](https://huggingface.co) for checkpoints Civitai does not know. Only the checkpoint is sent - never your prompts, images, folder paths or any identifier of yours. Every answer is cached in an offline table, so each checkpoint is looked up **once, ever**: a library of 18,000 images across 60 checkpoints costs about 60 requests in total, and no requests at all on later runs. Switching the lookup off stops all of it and keeps the table you already have. Checkpoints the lookup cannot find - usually ones whose model file you have since deleted - can be assigned by hand on that same screen, which lists every checkpoint in your library. A hand-written answer applies to every image using that checkpoint, is never overwritten by a later lookup, and is kept when you clear the cached table.

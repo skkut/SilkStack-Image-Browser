@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { X, Save, RefreshCw, CheckCircle, Cpu, AlertCircle, Trash2, FolderOpen, Wrench, Palette, Keyboard, Eye, ExternalLink, Check, Info, Github, Globe, Smile, Tag, GripVertical, ShieldCheck, Boxes, HardDrive, Search, FileJson, Scale } from 'lucide-react';
+import { X, Save, RefreshCw, CheckCircle, Cpu, AlertCircle, Trash2, FolderOpen, Wrench, Palette, Keyboard, Eye, ExternalLink, Check, Info, Github, Globe, Smile, Tag, GripVertical, ShieldCheck, Boxes, HardDrive, Search, FileJson, Scale, Pencil } from 'lucide-react';
+import RenameFolderDialog from './RenameFolderDialog';
 import { resetAllCaches } from '../utils/cacheReset';
 import { HotkeySettings } from './HotkeySettings';
 import { AiModelCacheSection } from './AiModelCacheSection';
@@ -122,6 +123,14 @@ interface SettingsModalProps {
   directories?: Directory[];
   onAddFolder?: () => void;
   onRemoveFolder?: (directoryId: string) => void;
+  /**
+   * Rename a folder in place (root or excluded subfolder). Resolves after the
+   * disk rename + derived-data relocation finish.
+   */
+  onRenameFolder?: (
+    oldFolderPath: string,
+    newName: string,
+  ) => Promise<{ success: boolean; error?: string }>;
   /** Reprocess Images: wipe derived image data + re-scan + rebuild pipelines. */
   onReprocessImages?: () => Promise<void>;
   /** True while a reprocess run is in flight (spinner + disabled state). */
@@ -135,6 +144,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   directories = [],
   onAddFolder,
   onRemoveFolder,
+  onRenameFolder,
   onReprocessImages,
   reprocessing = false
 }) => {
@@ -336,6 +346,26 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [renameDialog, setRenameDialog] = useState<{
+    path: string;
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
+
+  const handleConfirmRename = async (newName: string) => {
+    if (!renameDialog || !onRenameFolder) return;
+    setRenameDialog((prev) => (prev ? { ...prev, busy: true, error: null } : prev));
+    const result = await onRenameFolder(renameDialog.path, newName);
+    if (result.success) {
+      setRenameDialog(null);
+    } else {
+      setRenameDialog((prev) =>
+        prev
+          ? { ...prev, busy: false, error: result.error || "Failed to rename folder." }
+          : prev,
+      );
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = () => setActiveEmojiPicker(null);
@@ -1118,6 +1148,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                   setDragIndex(null);
                                   setDragOverIndex(null);
                                 }}
+                                onContextMenu={(e) => {
+                                  if (!onRenameFolder) return;
+                                  e.preventDefault();
+                                  setRenameDialog({ path: dir.path, busy: false, error: null });
+                                }}
                                 className={`flex items-center justify-between p-3 rounded-lg hover:bg-gray-800/50 group border transition-colors bg-gray-800/30 relative ${
                                   dragOverIndex === index
                                     ? 'border-blue-500/50 bg-blue-500/10'
@@ -1182,6 +1217,19 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                     {activeEmojiPicker === dir.path &&
                                       renderEmojiPicker(dir.path)}
 
+                                    {onRenameFolder && (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setRenameDialog({ path: dir.path, busy: false, error: null });
+                                        }}
+                                        className="p-1.5 text-gray-500 hover:text-gray-100 hover:bg-gray-700/50 rounded-md transition-colors"
+                                        title="Rename folder"
+                                      >
+                                        <Pencil size={16} />
+                                      </button>
+                                    )}
+
                                     {onRemoveFolder && (
                                       <button
                                         onClick={() => {
@@ -1213,7 +1261,15 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="bg-gray-900/80 rounded-xl border border-gray-700/50 shadow-sm overflow-y-auto p-2">
                         <div className="space-y-2">
                           {Array.from(excludedFolders).map((folderPath) => (
-                            <div key={folderPath} className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-800/50 group border border-transparent hover:border-gray-700/50 transition-colors bg-gray-800/30">
+                            <div
+                              key={folderPath}
+                              onContextMenu={(e) => {
+                                if (!onRenameFolder) return;
+                                e.preventDefault();
+                                setRenameDialog({ path: folderPath, busy: false, error: null });
+                              }}
+                              className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-800/50 group border border-transparent hover:border-gray-700/50 transition-colors bg-gray-800/30"
+                            >
                               <div className="flex items-center gap-3 min-w-0 pr-4">
                                 <div className="p-2 bg-gray-900 rounded-lg shrink-0 border border-gray-700/50">
                                   <FolderOpen size={16} className="text-gray-500" />
@@ -1223,7 +1279,18 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                   <span className="text-xs text-gray-500 truncate">{folderPath}</span>
                                 </div>
                               </div>
-                              <div className="flex items-center">
+                              <div className="flex items-center gap-1">
+                                {onRenameFolder && (
+                                  <button
+                                    onClick={() =>
+                                      setRenameDialog({ path: folderPath, busy: false, error: null })
+                                    }
+                                    className="p-1.5 text-gray-500 hover:text-gray-100 hover:bg-gray-700/50 rounded-md transition-colors"
+                                    title="Rename folder"
+                                  >
+                                    <Pencil size={16} />
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => removeExcludedFolder(folderPath)}
                                   className="p-1.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded-md transition-colors"
@@ -1385,6 +1452,18 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
         </div>
+
+        {renameDialog && onRenameFolder && (
+          <RenameFolderDialog
+            folderPath={renameDialog.path}
+            busy={renameDialog.busy}
+            error={renameDialog.error}
+            onCancel={() => {
+              if (!renameDialog.busy) setRenameDialog(null);
+            }}
+            onConfirm={handleConfirmRename}
+          />
+        )}
 
         {/* Footer */}
         <div className="px-6 py-3 border-t border-gray-800 bg-gray-900 shrink-0 text-center flex items-center justify-between">

@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Rename folders without re-indexing** — a folder or subfolder can now be renamed in place from its right-click menu in the sidebar tree (including collapsed icons), from the pencil button or right-click menu in **Settings → Folders**, and from the excluded-folders list. The folder on disk is renamed and every image inside follows automatically: paths, thumbnails, metadata cache, tags, favorites, album and Lens membership, stacks and AI indexes are re-keyed rather than rebuilt, so nothing is re-parsed or reprocessed. Renaming a library root keeps that root in the library at its new path, with its settings, emoji, watcher and exclusions intact; renaming a subfolder updates selections and exclusions beneath it.
 - **100% zoom button in the image viewer** — a **100%** button sits just before **Reset** and jumps straight to actual size (one image pixel per screen pixel) for any image.
 
 ### Changed

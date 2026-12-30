@@ -53,6 +53,7 @@ import { fetchMainProcessGpuInfo } from './services/mainProcessGpu';
 import { revalidateLicenseIfDue } from './services/licenseRevalidation';
 import { processingQueue } from './services/processingQueue';
 import { buildCacheId, isRelocatedPath } from './services/imageRelocation';
+import { renameFolderInLibrary } from './services/folderRenameService';
 import { collectDirectoryPaths } from './services/stackWindowService';
 
 export default function App() {
@@ -1193,6 +1194,12 @@ export default function App() {
     }
   }, [removeImage, setSelectedImage]);
 
+  const handleFolderRenamed = useCallback(
+    (oldFolderPath: string, newName: string) =>
+      renameFolderInLibrary(oldFolderPath, newName),
+    [],
+  );
+
   const handleImageRenamed = useCallback((
     imageId: string,
     newName: string,
@@ -1648,6 +1655,7 @@ export default function App() {
               onToggleIncludeSubfolders={toggleIncludeSubfolders}
               isIndexing={indexingState === 'indexing' || indexingState === 'paused' || indexingState === 'completed'}
               scanSubfolders={scanSubfolders}
+              onRenameFolder={handleFolderRenamed}
             />
           </Sidebar>
         )}
@@ -1851,6 +1859,7 @@ export default function App() {
         directories={safeDirectories}
         onAddFolder={handleSelectFolder}
         onRemoveFolder={handleRemoveDirectory}
+        onRenameFolder={handleFolderRenamed}
         onReprocessImages={handleReprocessImages}
         reprocessing={reprocessing}
       />

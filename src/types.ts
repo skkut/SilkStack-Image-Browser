@@ -49,6 +49,22 @@ export interface ElectronAPI {
     oldName: string,
     newName: string,
   ) => Promise<{ success: boolean; error?: string }>;
+  /**
+   * Rename a folder in place (same parent). `oldPath` must be a library root
+   * or lie inside one. The main process renames on disk and keeps its own
+   * allow-list attached to the new path; the renderer re-keys every derived
+   * record (see folderRenameService + relocateImages).
+   */
+  renameFolder: (
+    oldPath: string,
+    newName: string,
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    oldPath?: string;
+    newPath?: string;
+    name?: string;
+  }>;
   setCurrentDirectory: (
     dirPath: string,
   ) => Promise<{ success: boolean; error?: string }>;
@@ -227,6 +243,11 @@ export interface ElectronAPI {
    */
   relocateDerivedFiles: (args: {
     moves: ImageRelocationMove[];
+    /**
+     * Folder-level cache rewrites, run once per cache by the main process.
+     * Present for folder renames, where thousands of records move together.
+     */
+    folderCaches?: FolderCacheRelocation[];
   }) => Promise<{
     success: boolean;
     results?: RelocateDerivedFilesResult[];
@@ -1559,6 +1580,23 @@ export interface ImageRelocationMove {
   /** Metadata-cache ids (`{directoryPath}-{recursive|flat}`), when known. */
   sourceCacheId?: string;
   targetCacheId?: string;
+}
+
+/**
+ * One cache-level rewrite performed by the `relocate-derived-files` IPC for a
+ * folder rename (electron/cacheRelocation.mjs → relocateFolderCache).
+ */
+export interface FolderCacheRelocation {
+  sourceCacheId: string;
+  targetCacheId: string;
+  targetDirectoryPath: string;
+  targetDirectoryName: string;
+  /** Record-id prefix before/after the rename (root renamed → different). */
+  oldIdPrefix: string;
+  newIdPrefix: string;
+  /** Root-relative folder path in record `name`; '' = whole cache moves. */
+  oldNamePrefix: string;
+  newNamePrefix: string;
 }
 
 /** Per-file outcome of the `relocate-derived-files` IPC. */

@@ -283,3 +283,239 @@ export async function relocateCacheRecord(io, params) {
   });
   return { cacheMoved: true };
 }
+
+// ── Whole-folder cache relocation ─────────────────────────────────────────
+
+/**
+ * IO port for relocateFolderCache. Same shape as CacheRelocationIo plus an
+ * optional whole-cache delete used when records move between cache ids.
+ *
+ * @typedef {object} FolderCacheRelocationIo
+ * @property {(cacheId: string) => Promise<any>} readMain
+ * @property {(cacheId: string, index: number) => Promise<any[]|null>} readChunk
+ * @property {(cacheId: string, record: any) => Promise<void>} writeMain
+ * @property {(cacheId: string, index: number, records: any[]) => Promise<void>} writeChunk
+ * @property {(cacheId: string) => Promise<void>} [deleteCache]
+ */
+
+/**
+ * @typedef {object} FolderCacheRelocationParams
+ * @property {string} sourceCacheId
+ *   Cache the folder's records currently live in.
+ * @property {string} targetCacheId
+ *   Cache the records belong in after the rename. Equal to sourceCacheId for
+ *   a subfolder rename; `${newRoot}-${variant}` when the root itself moved.
+ * @property {string} targetDirectoryPath
+ * @property {string} targetDirectoryName
+ * @property {string} [oldIdPrefix]
+ *   Record-id prefix before the rename (e.g. `C:\Old\::` — actually
+ *   `${oldRootPath}::`). Empty when ids are not root-prefixed in this cache.
+ * @property {string} [newIdPrefix]
+ * @property {string} [oldNamePrefix]
+ *   Root-relative folder path (forward slashes) whose records are renamed;
+ *   empty means every record in this cache moves (root rename).
+ * @property {string} [newNamePrefix]
+ * @property {number} parserVersion
+ * @property {number} [now]
+ * @property {boolean} [sameStorage]
+ *   True when sourceCacheId and targetCacheId resolve to the same physical
+ *   cache files (case-only rename on a case-insensitive filesystem). The
+ *   rewrite then happens in place instead of writing then deleting.
+ */
+
+/**
+ * @typedef {object} FolderCacheRelocationResult
+ * @property {boolean} cacheMoved
+ * @property {number} changedRecords
+ * @property {string} [reason]
+ */
+
+/**
+ * Rewrite (or migrate) a whole cache for a folder rename in ONE pass.
+ *
+ * Why this exists next to relocateCacheRecord: a folder can hold thousands of
+ * images, and the single-record helper reads and writes the cache per record.
+ * Here the cache is read once, every affected record is rewritten, and only
+ * the chunks that changed are written back. When the root itself is renamed
+ * the cache id changes too, so every record moves to the target cache and the
+ * old cache files are removed afterwards.
+ *
+ * Same failure philosophy as relocateCacheRecord: every failure path returns
+ * `{ cacheMoved: false, reason }` rather than throwing, and `no-source-cache`
+ * is a benign "there was nothing to preserve".
+ *
+ * @param {FolderCacheRelocationIo} io
+ * @param {FolderCacheRelocationParams} params
+ * @returns {Promise<FolderCacheRelocationResult>}
+ */
+export async function relocateFolderCache(io, params) {
+  const {
+    sourceCacheId,
+    targetCacheId,
+    targetDirectoryPath,
+    targetDirectoryName,
+    parserVersion,
+    now = Date.now(),
+    sameStorage = false,
+  } = params;
+  const oldIdPrefix = params.oldIdPrefix ?? "";
+  const newIdPrefix = params.newIdPrefix ?? "";
+  const oldNamePrefix = params.oldNamePrefix ?? "";
+  const newNamePrefix = params.newNamePrefix ?? "";
+
+  if (!sourceCacheId || !targetCacheId) {
+    return { cacheMoved: false, changedRecords: 0, reason: "invalid-arguments" };
+  }
+
+  const sourceMain = await io.readMain(sourceCacheId);
+  if (!sourceMain) {
+    return { cacheMoved: false, changedRecords: 0, reason: "no-source-cache" };
+  }
+  if (sourceMain.parserVersion !== parserVersion) {
+    return { cacheMoved: false, changedRecords: 0, reason: "parser-version-mismatch" };
+  }
+
+  const inline =
+    Array.isArray(sourceMain.metadata) && sourceMain.metadata.length > 0;
+  /** @type {any[][]} */
+  const lists = [];
+  if (inline) {
+    lists.push(sourceMain.metadata);
+  } else {
+    const chunkCount = Number.isInteger(sourceMain.chunkCount)
+      ? sourceMain.chunkCount
+      : 0;
+    for (let i = 0; i < chunkCount; i++) {
+      const chunk = await io.readChunk(sourceCacheId, i);
+      lists.push(Array.isArray(chunk) ? chunk : []);
+    }
+  }
+
+  const oldNameKey = oldNamePrefix ? toMatchKey(oldNamePrefix) : "";
+  const oldIdKey = oldIdPrefix ? toMatchKey(oldIdPrefix) : "";
+  const idPrefixChanged = oldIdPrefix !== newIdPrefix;
+  const crossStorage =
+    !sameStorage && toMatchKey(sourceCacheId) !== toMatchKey(targetCacheId);
+  const directoryChanged =
+    toMatchKey(targetDirectoryPath ?? sourceMain.directoryPath ?? "") !==
+      toMatchKey(sourceMain.directoryPath ?? "") ||
+    targetDirectoryName !== sourceMain.directoryName ||
+    (sourceMain.id ?? sourceCacheId) !== targetCacheId;
+
+  let changedRecords = 0;
+
+  /**
+   * @param {any} record
+   * @returns {any}
+   */
+  const transform = (record) => {
+    if (!record || typeof record !== "object") return record;
+
+    const originalName = typeof record.name === "string" ? record.name : "";
+    let name = originalName;
+    if (oldNameKey) {
+      const nameKey = toMatchKey(originalName);
+      if (nameKey === oldNameKey) {
+        name = newNamePrefix;
+      } else if (nameKey.startsWith(`${oldNameKey}/`)) {
+        name = `${newNamePrefix}${originalName.slice(oldNamePrefix.length)}`;
+      }
+    }
+    const nameChanged = name !== originalName;
+
+    const originalId = typeof record.id === "string" ? record.id : "";
+    let id = originalId;
+    if (nameChanged) {
+      if (newIdPrefix) {
+        id = `${newIdPrefix}${name}`;
+      } else if (originalId.includes("::")) {
+        id = `${originalId.slice(0, originalId.indexOf("::") + 2)}${name}`;
+      } else {
+        id = `${targetDirectoryPath}::${name}`;
+      }
+    } else if (idPrefixChanged && newIdPrefix) {
+      // Root rename: the id's root prefix changes, the tail stays put. Match
+      // case-insensitively so a case-variant stored id still follows the move.
+      const originalIdKey = toMatchKey(originalId);
+      if (oldIdKey && originalIdKey.startsWith(oldIdKey)) {
+        id = `${newIdPrefix}${originalId.slice(oldIdPrefix.length)}`;
+      } else if (originalName) {
+        id = `${newIdPrefix}${originalName}`;
+      }
+    }
+    const idChanged = id !== originalId;
+
+    if (!nameChanged && !idChanged) return record;
+    changedRecords += 1;
+    return {
+      ...record,
+      ...(nameChanged ? { name } : {}),
+      ...(idChanged ? { id } : {}),
+    };
+  };
+
+  const rewritten = lists.map((list) => {
+    let changed = false;
+    const records = list.map((record) => {
+      const next = transform(record);
+      if (next !== record) changed = true;
+      return next;
+    });
+    return { records, changed };
+  });
+
+  const imageCount = rewritten.reduce((n, r) => n + r.records.length, 0);
+  const writeMainRecord = async (cacheId, omitMetadata) => {
+    /** @type {Record<string, any>} */
+    const mainRecord = {
+      ...sourceMain,
+      id: targetCacheId,
+      directoryPath: targetDirectoryPath,
+      directoryName: targetDirectoryName,
+      lastScan: now,
+      imageCount,
+      chunkCount: lists.length,
+      parserVersion,
+    };
+    if (inline) {
+      mainRecord.metadata = rewritten[0]?.records ?? [];
+      delete mainRecord.chunkCount;
+    } else if (omitMetadata !== false) {
+      delete mainRecord.metadata;
+    }
+    await io.writeMain(cacheId, mainRecord);
+  };
+
+  if (crossStorage) {
+    // Full migration: the target cache is rebuilt from the transformed lists
+    // (stale files for that path, if any, must not survive alongside), then
+    // the source cache is removed so an old-path launch cannot resurrect it.
+    if (io.deleteCache) await io.deleteCache(targetCacheId);
+    if (!inline) {
+      for (let i = 0; i < rewritten.length; i++) {
+        await io.writeChunk(targetCacheId, i, rewritten[i].records);
+      }
+    }
+    await writeMainRecord(targetCacheId);
+    if (io.deleteCache) await io.deleteCache(sourceCacheId);
+    return { cacheMoved: true, changedRecords };
+  }
+
+  // Same cache storage: write only what changed, keep the existing layout.
+  if (inline) {
+    if (changedRecords > 0 || directoryChanged) {
+      await writeMainRecord(targetCacheId);
+    }
+    return { cacheMoved: true, changedRecords };
+  }
+
+  for (let i = 0; i < rewritten.length; i++) {
+    if (rewritten[i].changed) {
+      await io.writeChunk(targetCacheId, i, rewritten[i].records);
+    }
+  }
+  if (changedRecords > 0 || directoryChanged) {
+    await writeMainRecord(targetCacheId);
+  }
+  return { cacheMoved: true, changedRecords };
+}

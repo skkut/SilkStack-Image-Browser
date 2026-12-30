@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { IndexedImage, Directory, ThumbnailStatus, ImageAnnotations, TagInfo, AutoTag, LibraryStackContext, SortOrder, EphemeralSortOrder, ImageRelocationMove, LibraryView } from '../types';
+import { IndexedImage, Directory, ThumbnailStatus, ImageAnnotations, TagInfo, AutoTag, LibraryStackContext, SortOrder, EphemeralSortOrder, ImageRelocationMove, FolderCacheRelocation, LibraryView } from '../types';
+import {
+    folderDisplayName,
+    rekeyFolderPreferences,
+    rekeyPathSet,
+    stripTrailingSeparators,
+} from '../services/folderRename';
 import { loadSelectedFolders, saveSelectedFolders, loadExcludedFolders, saveExcludedFolders } from '../services/folderSelectionStorage';
 import { loadFolderPreferences, saveFolderPreference, deleteFolderPreference, FolderPreference } from '../services/folderPreferencesStorage';
 import {
@@ -1419,7 +1425,19 @@ interface ImageState {
    * Real deletions keep their clearing behavior (see
    * clearAnnotationsForRemovedImages).
    */
-  relocateImages: (moves: ImageRelocationMove[]) => Promise<void>;
+  relocateImages: (
+    moves: ImageRelocationMove[],
+    options?: { folderCaches?: FolderCacheRelocation[] },
+  ) => Promise<void>;
+  /**
+   * Persist the mapping side of a folder rename (root path/id/name, folder
+   * preferences, selections/exclusions, watcher/reprocess storage). Image
+   * identities and derived data are re-keyed separately by `relocateImages`.
+   */
+  applyFolderRenameState: (
+    oldFolderPath: string,
+    newFolderPath: string,
+  ) => Promise<void>;
   updateImageDimensions: (imageId: string, dimensions: string) => void;
   clearImages: (directoryId?: string) => void;
   setImageThumbnail: (
@@ -3285,8 +3303,16 @@ export const useImageStore = create<ImageState>((set, get) => {
          *     resets birthtime, which the thumbnail key and cache diff both
          *     rely on) folds into the same write.
          */
-        relocateImages: async (moves) => {
-            if (!moves || moves.length === 0) return;
+        relocateImages: async (moves, options) => {
+            const folderCaches = options?.folderCaches ?? [];
+            if (!moves || moves.length === 0) {
+                // A folder rename can affect an (almost) empty folder whose
+                // metadata cache still needs its cache-level rewrite.
+                if (folderCaches.length > 0) {
+                    await relocateDerivedFiles([], folderCaches);
+                }
+                return;
+            }
 
             beginRelocation(moves);
 
@@ -3334,18 +3360,31 @@ export const useImageStore = create<ImageState>((set, get) => {
 
                 // Main-process artifacts: thumbnail .webp + JSON metadata-cache
                 // record. A miss is benign — the file just re-parses.
-                const results = await relocateDerivedFiles(moves);
+                const results = await relocateDerivedFiles(moves, folderCaches);
                 const freshLastModified = new Map<string, number>();
+                const cacheMissErrors = new Set<string>();
                 for (const result of results) {
                     if (typeof result.newLastModified === 'number') {
                         freshLastModified.set(result.newImageId, result.newLastModified);
                     }
                     if (!result.cacheMoved) {
-                        console.warn(
-                            `[Relocation] Metadata cache not moved for ${result.newImageId}` +
-                            `${result.error ? ` (${result.error})` : ''} — the file will be re-parsed.`,
-                        );
+                        if (folderCaches.length > 0) {
+                            // A folder-level failure affects every move alike;
+                            // aggregate it instead of logging once per image.
+                            cacheMissErrors.add(result.error || 'unknown error');
+                        } else {
+                            console.warn(
+                                `[Relocation] Metadata cache not moved for ${result.newImageId}` +
+                                `${result.error ? ` (${result.error})` : ''} — the file will be re-parsed.`,
+                            );
+                        }
                     }
+                }
+                if (folderCaches.length > 0 && cacheMissErrors.size > 0) {
+                    console.warn(
+                        `[Relocation] Folder metadata cache not moved for ${moves.length} image(s): ` +
+                        `${Array.from(cacheMissErrors).join(', ')} — files will be re-parsed.`,
+                    );
                 }
 
                 const byOldId = new Map<string, ImageRelocationMove>();
@@ -3482,6 +3521,196 @@ export const useImageStore = create<ImageState>((set, get) => {
                 console.error('[Relocation] Failed to relocate derived data:', error);
             } finally {
                 endRelocation(moves);
+            }
+        },
+
+        /**
+         * Move the folder-management side of a rename: the root's own path/id,
+         * folder preferences, selected/excluded paths, and the localStorage
+         * records that key roots by path (library list, watcher enablement,
+         * reprocess-pending flags). Image ids and derived data are handled by
+         * relocateImages — this action must run with the same old/new paths.
+         */
+        applyFolderRenameState: async (oldFolderPath, newFolderPath) => {
+            const oldClean = stripTrailingSeparators(oldFolderPath);
+            const newClean = stripTrailingSeparators(newFolderPath);
+            const oldNorm = normalizePath(oldClean);
+            const newNorm = normalizePath(newClean);
+            if (!oldNorm || !newNorm || oldClean === newClean) return;
+
+            const state = get();
+            const directoryIdRemap = new Map<string, string>();
+            const pathRemapByNorm = new Map<string, string>();
+
+            const hasDirectoryPathChange = state.directories.some((dir) => {
+                const dirNorm = normalizePath(stripTrailingSeparators(dir.path));
+                return dirNorm === oldNorm || dirNorm.startsWith(`${oldNorm}/`);
+            });
+            const directories = !hasDirectoryPathChange
+                ? state.directories
+                : state.directories.map((dir) => {
+                const dirClean = stripTrailingSeparators(dir.path);
+                const dirNorm = normalizePath(dirClean);
+                const affected =
+                    dirNorm === oldNorm || dirNorm.startsWith(`${oldNorm}/`);
+                if (!affected) return dir;
+
+                const suffix = dirClean.slice(oldClean.length);
+                const newPath = newClean + suffix;
+                const newName = folderDisplayName(newPath);
+                const isPathId = normalizePath(dir.id) === dirNorm;
+                const newId = isPathId ? newPath : dir.id;
+                directoryIdRemap.set(dir.id, newId);
+                pathRemapByNorm.set(dirNorm, newPath);
+
+                const updated: Directory = {
+                    ...dir,
+                    id: newId,
+                    path: newPath,
+                    name: newName,
+                };
+                // Electron's mock directory handle is a plain object; keep its
+                // display name in sync when it can be copied safely.
+                if (dir.handle && typeof dir.handle === 'object') {
+                    try {
+                        updated.handle = {
+                            ...(dir.handle as unknown as Record<string, unknown>),
+                            name: newName,
+                        } as unknown as FileSystemDirectoryHandle;
+                    } catch {
+                        // Native (browser) handles are not spreadable — keep it.
+                    }
+                }
+                return updated;
+            });
+
+            const {
+                preferences: folderPreferences,
+                changed: changedPreferences,
+            } = rekeyFolderPreferences(
+                state.folderPreferences,
+                oldFolderPath,
+                newFolderPath,
+            );
+            const selectedRekey = rekeyPathSet(
+                state.selectedFolders,
+                oldFolderPath,
+                newFolderPath,
+            );
+            const excludedRekey = rekeyPathSet(
+                state.excludedFolders,
+                oldFolderPath,
+                newFolderPath,
+            );
+
+            const nextState = {
+                ...state,
+                directories,
+                folderPreferences,
+                selectedFolders: selectedRekey.values,
+                excludedFolders: excludedRekey.values,
+            };
+            // Folders are a visibility filter input, so re-run filtering
+            // directly (the addExcludedFolder pattern) rather than relying on
+            // an image-list change.
+            set({ ...nextState, ...filterAndSort(nextState) });
+
+            // ── Persistence (best-effort; the in-memory state is the truth) ──
+            const storage =
+                typeof localStorage !== 'undefined'
+                    ? localStorage
+                    : typeof window !== 'undefined' && window.localStorage
+                      ? window.localStorage
+                      : null;
+
+            const mapStoredId = (id: string): string => {
+                const direct = directoryIdRemap.get(id);
+                if (direct) return direct;
+                const byPath = pathRemapByNorm.get(normalizePath(id));
+                return byPath ?? id;
+            };
+
+            if (storage) {
+                if (directoryIdRemap.size > 0) {
+                    try {
+                        storage.setItem(
+                            'image-metahub-directories',
+                            JSON.stringify(directories.map((d) => d.path)),
+                        );
+                    } catch { /* storage unavailable */ }
+                }
+
+                try {
+                    const rawWatchers = storage.getItem('image-metahub-directory-watchers');
+                    if (rawWatchers) {
+                        const parsed = JSON.parse(rawWatchers) as Record<
+                            string,
+                            { enabled?: boolean; path?: string }
+                        >;
+                        const remapped: Record<string, { enabled?: boolean; path?: string }> = {};
+                        let changed = false;
+                        for (const [id, value] of Object.entries(parsed)) {
+                            const mappedId = mapStoredId(id);
+                            const mappedPath = value?.path
+                                ? mapStoredId(value.path)
+                                : value?.path;
+                            if (mappedId !== id || mappedPath !== value?.path) {
+                                changed = true;
+                            }
+                            remapped[mappedId] = {
+                                ...value,
+                                ...(mappedPath ? { path: mappedPath } : {}),
+                            };
+                        }
+                        if (changed) {
+                            storage.setItem(
+                                'image-metahub-directory-watchers',
+                                JSON.stringify(remapped),
+                            );
+                        }
+                    }
+                } catch { /* malformed or unavailable — best-effort */ }
+
+                try {
+                    const rawPending = storage.getItem('image-metahub-reprocess-pending');
+                    if (rawPending) {
+                        const parsed = JSON.parse(rawPending);
+                        if (Array.isArray(parsed)) {
+                            const remapped = parsed.map((id) =>
+                                typeof id === 'string' ? mapStoredId(id) : id,
+                            );
+                            if (remapped.some((id, i) => id !== parsed[i])) {
+                                storage.setItem(
+                                    'image-metahub-reprocess-pending',
+                                    JSON.stringify(remapped),
+                                );
+                            }
+                        }
+                    }
+                } catch { /* malformed or unavailable — best-effort */ }
+            }
+
+            if (selectedRekey.changed) {
+                saveSelectedFolders(Array.from(selectedRekey.values)).catch((error) => {
+                    console.error('Failed to persist folder selection state', error);
+                });
+            }
+            if (excludedRekey.changed) {
+                saveExcludedFolders(Array.from(excludedRekey.values)).catch((error) => {
+                    console.error('Failed to persist excluded folders', error);
+                });
+            }
+            if (changedPreferences.length > 0) {
+                for (const { oldKey, pref } of changedPreferences) {
+                    void deleteFolderPreference(oldKey)
+                        .catch((error) => {
+                            console.error('Failed to delete folder preference for', oldKey, error);
+                        })
+                        .then(() => saveFolderPreference(pref))
+                        .catch((error) => {
+                            console.error('Failed to save folder preference for', pref.path, error);
+                        });
+                }
             }
         },
 

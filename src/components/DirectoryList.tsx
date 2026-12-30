@@ -12,7 +12,9 @@ import {
   X,
   Smile,
   Settings,
+  Pencil,
 } from "lucide-react";
+import RenameFolderDialog from "./RenameFolderDialog";
 import { normalizePath } from "../utils/pathUtils";
 import { ALBUMS_FILTERS_DISABLED_HINT } from "../utils/albumsFilterHint";
 import { EMOJI_CATEGORIES } from "../utils/emojiData";
@@ -41,6 +43,15 @@ interface DirectoryListProps {
   scanSubfolders?: boolean;
   excludedFolders?: Set<string>;
   onManageFolders?: () => void;
+  /**
+   * Rename a folder in place. Resolves after the disk rename + derived-data
+   * relocation finish; omitted in browser builds (and in tests that do not
+   * exercise rename), which hides the Rename Folder menu item.
+   */
+  onRenameFolder?: (
+    oldFolderPath: string,
+    newName: string,
+  ) => Promise<{ success: boolean; error?: string }>;
   isCollapsed?: boolean;
   /**
    * True while the Albums tab is active: folder rows stay visible but cannot
@@ -90,9 +101,15 @@ export default function DirectoryList({
   scanSubfolders = false,
   excludedFolders,
   onManageFolders,
+  onRenameFolder,
   isCollapsed = false,
   selectionDisabled = false,
 }: DirectoryListProps) {
+  const [renameDialog, setRenameDialog] = useState<{
+    path: string;
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [subfolderCache, setSubfolderCache] = useState<
     Map<string, SubfolderNode[]>
@@ -317,6 +334,37 @@ export default function DirectoryList({
       setSuccess(`"${name}" excluded — restore it in Settings → Folders.`);
     },
     [addExcludedFolder, setSuccess],
+  );
+
+  const handleConfirmRename = useCallback(
+    async (newName: string) => {
+      if (!renameDialog || !onRenameFolder) return;
+      const targetPath = renameDialog.path;
+      setRenameDialog((prev) =>
+        prev ? { ...prev, busy: true, error: null } : prev,
+      );
+      const result = await onRenameFolder(targetPath, newName);
+      if (result.success) {
+        setRenameDialog(null);
+        // Paths in the cached subfolder tree are stale after a rename (and a
+        // root rename changes the root key itself). Drop the cache and let
+        // the auto-expand effect rebuild the roots from the updated store.
+        setSubfolderCache(new Map());
+        setExpandedNodes(new Set());
+        setAutoExpandedDirs(new Set());
+      } else {
+        setRenameDialog((prev) =>
+          prev
+            ? {
+                ...prev,
+                busy: false,
+                error: result.error || "Failed to rename folder.",
+              }
+            : prev,
+        );
+      }
+    },
+    [onRenameFolder, renameDialog],
   );
 
   // Click outside handler to close context menu
@@ -700,6 +748,19 @@ export default function DirectoryList({
     ],
   );
 
+  const renderRenameDialog = () =>
+    renameDialog && onRenameFolder ? (
+      <RenameFolderDialog
+        folderPath={renameDialog.path}
+        busy={renameDialog.busy}
+        error={renameDialog.error}
+        onCancel={() => {
+          if (!renameDialog.busy) setRenameDialog(null);
+        }}
+        onConfirm={handleConfirmRename}
+      />
+    ) : null;
+
   const renderContextMenuBlock = () => {
     if (!contextMenu) return null;
 
@@ -785,6 +846,29 @@ export default function DirectoryList({
           <FolderOpen className="w-4 h-4" />
           Open Folder
         </button>
+
+        {onRenameFolder && (
+          <button
+            className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 ${
+              isIndexing
+                ? "text-gray-600 cursor-not-allowed"
+                : "text-gray-300 hover:bg-gray-700"
+            }`}
+            disabled={isIndexing}
+            onClick={() => {
+              setRenameDialog({
+                path: contextMenu.path,
+                busy: false,
+                error: null,
+              });
+              setContextMenu(null);
+            }}
+            title={isIndexing ? "Cannot rename during indexing" : "Rename folder"}
+          >
+            <Pencil className="w-4 h-4" />
+            Rename Folder
+          </button>
+        )}
 
         <button
           className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
@@ -920,6 +1004,7 @@ export default function DirectoryList({
           })}
         </ul>
         {renderContextMenuBlock()}
+        {renderRenameDialog()}
       </>
     );
   }
@@ -1034,6 +1119,7 @@ export default function DirectoryList({
                             ? "bg-blue-500/40"
                             : "bg-gray-800 hover:bg-gray-700/50"
                       }`}
+                      onContextMenu={(e) => handleContextMenu(e, dir.path)}
                       onDragOver={(e) => handleDragOver(e, dir.path)}
                       onDragLeave={handleDragLeave}
                       onDrop={(e) => handleDrop(e, dir.path, dir.id)}
@@ -1073,7 +1159,6 @@ export default function DirectoryList({
                         )}
                         <button
                           onClick={(e) => handleFolderClick(dir.path, e)}
-                          onContextMenu={(e) => handleContextMenu(e, dir.path)}
                           className={`ml-2 text-sm truncate text-left transition-colors flex-1 ${
                             selectionDisabled
                               ? "text-gray-500 cursor-not-allowed"
@@ -1181,6 +1266,7 @@ export default function DirectoryList({
 
       {/* Context Menu */}
       {renderContextMenuBlock()}
+      {renderRenameDialog()}
     </div>
   );
 }
